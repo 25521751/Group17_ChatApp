@@ -137,6 +137,20 @@ public class AuthController : ApiControllerBase
         Db.Execute("DELETE FROM Sessions WHERE Username = @username", new { username });
         return new ResultDto("PASSWORD_RESET", "Đã đặt lại mật khẩu, hãy đăng nhập lại.");
     }
+    /// <summary>POST /api/auth/verify-reset-code - chỉ kiểm tra mã OTP đúng và còn hạn.</summary>
+    [HttpPost("verify-reset-code")]
+    public ActionResult<ResultDto> VerifyResetCode(VerifyCodeRequest req)
+    {
+        var email = (req.Email ?? "").Trim();
+        var code = (req.Code ?? "").Trim();
+        var username = Db.Scalar(
+            "SELECT Username FROM Users WHERE Email = @email AND ResetCode = @code AND ResetCodeExpires > SYSDATETIME()",
+            new { email, code }) as string;
+        if (username == null) throw ApiError.BadRequest("INVALID_CODE", "Mã không đúng hoặc đã hết hạn.");
+
+        // Không xóa mã ở đây vì bước đổi mật khẩu còn cần dùng lại
+        return new ResultDto("CODE_VALID", "Mã hợp lệ.");
+    }
 
     /// <summary>GET /api/auth/sessions - các thiết bị đang đăng nhập (Cài đặt → Bảo mật).</summary>
     [HttpGet("sessions")]

@@ -76,7 +76,8 @@ public class TokenMiddleware
 {
     private static readonly string[] PublicPaths =
     {
-        "/api/auth/register", "/api/auth/login", "/api/auth/forgot-password", "/api/auth/reset-password"
+        "/api/auth/register", "/api/auth/login", "/api/auth/forgot-password",
+        "/api/auth/verify-reset-code", "/api/auth/reset-password"
     };
 
     private readonly RequestDelegate _next;

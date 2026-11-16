@@ -688,5 +688,65 @@ namespace ClientForm
             if (globalChatLoaded && pnl_Chat.Visible)
                 globalChatTimer.Start();
         }
+        //Chức năng đổi email trong giao diện người dùng, chuaw có logic xử lý, chỉ có phần khai báo sự kiện
+        private async void btn_DoiEmail_Click(object sender, EventArgs e)
+        {
+
+        }
+        // Chức năng đổi mật khẩu trong giao diện người dùng, kiểm tra các trường nhập liệu và gọi API để thay đổi mật khẩu.
+        private async void btn_DoiMatKhau_Click(object sender, EventArgs e)
+        {
+            string oldPassword = txt_MatKhauCu.Text;
+            if (string.IsNullOrWhiteSpace(oldPassword))
+            {
+                MessageBox.Show("Vui lòng nhập mật khẩu cũ.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            string newPassword = txt_MatKhauMoi.Text;
+            if (string.IsNullOrWhiteSpace(newPassword))
+            {
+                MessageBox.Show("Vui lòng nhập mật khẩu mới.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            string confirmPassword = txt_XacNhanMatKhau.Text;
+            if (string.IsNullOrWhiteSpace(confirmPassword))
+            {
+                MessageBox.Show("Vui lòng xác nhận mật khẩu mới.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (newPassword != confirmPassword)
+            {
+                MessageBox.Show("Mật khẩu mới và xác nhận mật khẩu không khớp.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            btn_DoiMatKhau.Enabled = false;
+            try
+            {
+                await ApiClientManager.Api.ChangePasswordAsync(oldPassword, newPassword);
+                MessageBox.Show("Đổi mật khẩu thành công!", "Zalu", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                txt_MatKhauCu.Clear();
+                txt_MatKhauMoi.Clear();
+                txt_XacNhanMatKhau.Clear();
+
+            }
+            catch (ApiException ex)
+            {
+                string errorMessage = ex.StatusCode switch
+                {
+                    400 => "Mật khẩu cũ không đúng.",
+                    401 => "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                    _ => "Không thể đổi mật khẩu qua WebService."
+                };
+                MessageBox.Show(errorMessage, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Đổi mật khẩu thất bại.\n" + ex.Message, "Lỗi kết nối", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                btn_DoiMatKhau.Enabled = true;
+            }
+        }
     }
 }

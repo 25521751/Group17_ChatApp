@@ -117,6 +117,9 @@ namespace ChatappZalu
         public Task<ResultDto> ForgotPasswordAsync(string email) =>
             SendAsync<ResultDto>(HttpMethod.Post, "api/auth/forgot-password", new { email });
 
+        public Task<ResultDto> VerifyResetCodeAsync(string email, string code) =>
+            SendAsync<ResultDto>(HttpMethod.Post, "api/auth/verify-reset-code", new { email, code });
+
         public Task<ResultDto> ResetPasswordAsync(string email, string code, string newPassword) =>
             SendAsync<ResultDto>(HttpMethod.Post, "api/auth/reset-password", new { email, code, newPassword });
 
