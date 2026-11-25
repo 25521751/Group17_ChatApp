@@ -28,7 +28,6 @@ namespace ClientForm
 
         private const string GlobalRoomId = "GLOBAL";
         private bool logoutRequestPending = false;
-        private readonly System.Windows.Forms.Timer globalChatTimer = new System.Windows.Forms.Timer();
         private readonly HashSet<long> renderedMessageIds = new HashSet<long>();
         private readonly Dictionary<string, string?> globalMemberAvatarPaths = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Image> avatarImageCache = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
@@ -45,23 +44,10 @@ namespace ClientForm
             this.BackColor = AppColors.Background;
             ChonNutMenu(btn_Chat);
             ChuyenPanelMenu(pnl_Chat);
-
             pnl_HoiThoaiCaNhan.Visible = false;
             pnl_HoiThoaiNhom.Visible = true;
             lb_TenNhom.Text = "Nhóm chat tổng";
             lb_TrangThaiOnlineNhom.Text = "Tất cả tài khoản";
-            btn_DinhKemNhom.Enabled = false;
-            flp_TinNhanNhom.AutoScroll = true;
-            flp_TinNhanNhom.FlowDirection = FlowDirection.TopDown;
-            flp_TinNhanNhom.WrapContents = false;
-
-            globalChatTimer.Interval = 2000;
-            globalChatTimer.Tick += GlobalChatTimer_Tick;
-            flp_TinNhanNhom.SizeChanged += Flp_TinNhanNhom_SizeChanged;
-            btn_GuiNhom.Click += btn_GuiNhom_Click;
-            txt_NoiDungNhom.KeyDown += txt_NoiDungNhom_KeyDown;
-            Shown += GiaoDien_Shown;
-            FormClosed += GiaoDien_FormClosed;
         }
 
         private async void GiaoDien_Shown(object? sender, EventArgs e)
@@ -132,7 +118,7 @@ namespace ClientForm
             }
         }
 
-        private async void GlobalChatTimer_Tick(object? sender, EventArgs e)
+        private async void globalChatTimer_Tick(object? sender, EventArgs e)
         {
             if (pollingGlobalMessages || !globalChatLoaded || !pnl_Chat.Visible)
                 return;
@@ -369,91 +355,11 @@ namespace ClientForm
 
         private void txt_NoiDungNhom_KeyDown(object? sender, KeyEventArgs e)
         {
-            if (e.KeyCode == Keys.Enter && !e.Shift)
+            if (e.KeyCode == Keys.Enter && e.Shift)
             {
                 e.SuppressKeyPress = true;
                 btn_GuiNhom_Click(sender, EventArgs.Empty);
             }
-        }
-
-
-        private void ChonNutMenu(Button nutDuocChon)
-        {
-            Button[] danhSachNut =
-            {
-                btn_Chat, btn_Friend, btn_Setting
-            };
-            foreach (Button nut in danhSachNut)
-            {
-                nut.BackColor = AppColors.Surface;
-                nut.ForeColor = AppColors.TextSecondary;
-            }
-            nutDuocChon.BackColor = AppColors.Selected;
-            nutDuocChon.ForeColor = AppColors.Primary;
-        }
-        private void ChonNutBanBe(Button nutDuocChon)
-        {
-            Button[] danhSachNut =
-            {
-                btn_LoiMoiKetBan, btn_DanhSachBan
-            };
-            foreach (Button nut in danhSachNut)
-            {
-                nut.BackColor = AppColors.Surface;
-                nut.ForeColor = AppColors.TextSecondary;
-            }
-            nutDuocChon.BackColor = AppColors.Selected;
-            nutDuocChon.ForeColor = AppColors.Primary;
-        }
-        private void ChonNutCaiDat(Button nutDuocChon)
-        {
-            Button[] danhSachNut =
-            {
-                btn_BaoMat, btn_TaiKhoan
-            };
-            foreach (Button nut in danhSachNut)
-            {
-                nut.BackColor = AppColors.Surface;
-                nut.ForeColor = AppColors.TextSecondary;
-            }
-            nutDuocChon.BackColor = AppColors.Selected;
-            nutDuocChon.ForeColor = AppColors.Primary;
-        }
-        private void ChuyenPanelMenu(Panel PanelDuocChon)
-        {
-            Panel[] danhSachpanel =
-            {
-                pnl_Chat, pnl_Friend, pnl_Setting
-            };
-            foreach (Panel pnl in danhSachpanel)
-            {
-                pnl.Visible = false;
-            }
-            PanelDuocChon.Visible = true;
-        }
-        private void ChuyenPanelBanBe(Panel PanelDuocChon)
-        {
-            Panel[] danhSachpanel =
-            {
-                pnl_LoiMoiKetBan, pnl_DanhSachBan
-            };
-            foreach (Panel pnl in danhSachpanel)
-            {
-                pnl.Visible = false;
-            }
-            PanelDuocChon.Visible = true;
-        }
-        private void ChuyenPanelCaiDat(Panel PanelDuocChon)
-        {
-            Panel[] danhSachpanel =
-            {
-                pnl_TaiKhoan, pnl_BaoMat
-            };
-            foreach (Panel pnl in danhSachpanel)
-            {
-                pnl.Visible = false;
-            }
-            PanelDuocChon.Visible = true;
         }
 
         private async void btn_Chat_Click(object sender, EventArgs e)
@@ -484,16 +390,6 @@ namespace ClientForm
             await LoadAccountProfileAsync();
         }
 
-        private void btn_LogOut_MouseEnter(object sender, EventArgs e)
-        {
-            btn_LogOut.ForeColor = AppColors.Danger;
-        }
-
-        private void btn_LogOut_MouseLeave(object sender, EventArgs e)
-        {
-            btn_LogOut.BackColor = AppColors.Surface;
-            btn_LogOut.ForeColor = AppColors.TextSecondary;
-        }
 
         /*private void HienThiPhongChatTong()
         {
@@ -582,15 +478,6 @@ namespace ClientForm
             }
         }
 
-        private void btn_Gui_MouseEnter(object sender, EventArgs e)
-        {
-            btn_Gui.BackColor = AppColors.PrimaryHover;
-        }
-
-        private void btn_Gui_MouseLeave(object sender, EventArgs e)
-        {
-            btn_Gui.BackColor = AppColors.Primary;
-        }
 
         private async void btn_TaiKhoan_Click(object sender, EventArgs e)
         {
@@ -641,43 +528,6 @@ namespace ClientForm
             }
         }
 
-        private void btn_BaoMat_Click(object sender, EventArgs e)
-        {
-            ChuyenPanelCaiDat(pnl_BaoMat);
-            ChonNutCaiDat(btn_BaoMat);
-        }
-        private void btn_DanhSachBan_Click(object sender, EventArgs e)
-        {
-            ChuyenPanelBanBe(pnl_DanhSachBan);
-            ChonNutBanBe(btn_DanhSachBan);
-        }
-
-        private void btn_LoiMoiKetBan_Click(object sender, EventArgs e)
-        {
-            ChuyenPanelBanBe(pnl_LoiMoiKetBan);
-            ChonNutBanBe(btn_LoiMoiKetBan);
-        }
-
-        private void btn_DoiMatKhau_MouseEnter(object sender, EventArgs e)
-        {
-            btn_DoiMatKhau.BackColor = AppColors.PrimaryHover;
-        }
-
-        private void btn_DoiMatKhau_MouseLeave(object sender, EventArgs e)
-        {
-            btn_DoiMatKhau.BackColor = AppColors.Primary;
-        }
-
-        private void btn_DoiEmail_MouseEnter(object sender, EventArgs e)
-        {
-            btn_DoiEmail.BackColor = AppColors.PrimaryHover;
-        }
-
-        private void btn_DoiEmail_MouseLeave(object sender, EventArgs e)
-        {
-            btn_DoiEmail.BackColor = AppColors.Primary;
-        }
-
         private async void btn_Nhom_Click(object sender, EventArgs e)
         {
             pnl_HoiThoaiCaNhan.Visible = false;
@@ -688,6 +538,7 @@ namespace ClientForm
             if (globalChatLoaded && pnl_Chat.Visible)
                 globalChatTimer.Start();
         }
+
         //Chức năng đổi email trong giao diện người dùng, chuaw có logic xử lý, chỉ có phần khai báo sự kiện
         private async void btn_DoiEmail_Click(object sender, EventArgs e)
         {
@@ -747,6 +598,166 @@ namespace ClientForm
             {
                 btn_DoiMatKhau.Enabled = true;
             }
+        }
+
+        private void btn_DinhKemNhom_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        // Các phương thức xử lý sự kiện click trên các nút menu, chuyển đổi panel và chọn nút tương ứng.
+        private void btn_BaoMat_Click(object sender, EventArgs e)
+        {
+            ChuyenPanelCaiDat(pnl_BaoMat);
+            ChonNutCaiDat(btn_BaoMat);
+        }
+        private void btn_DanhSachBan_Click(object sender, EventArgs e)
+        {
+            ChuyenPanelBanBe(pnl_DanhSachBan);
+            ChonNutBanBe(btn_DanhSachBan);
+        }
+
+        private void btn_LoiMoiKetBan_Click(object sender, EventArgs e)
+        {
+            ChuyenPanelBanBe(pnl_LoiMoiKetBan);
+            ChonNutBanBe(btn_LoiMoiKetBan);
+        }
+
+        // Các phương thức xử lý giao diện người dùng: chọn nút menu, chuyển panel, xử lý sự kiện click, hover, v.v.
+
+        // Chuyen đổi màu nền và màu chữ của nút được chọn trong menu chính.
+        private void ChonNutMenu(Button nutDuocChon)
+        {
+            Button[] danhSachNut =
+            {
+                btn_Chat, btn_Friend, btn_Setting
+            };
+            foreach (Button nut in danhSachNut)
+            {
+                nut.BackColor = AppColors.Surface;
+                nut.ForeColor = AppColors.TextSecondary;
+            }
+            nutDuocChon.BackColor = AppColors.Selected;
+            nutDuocChon.ForeColor = AppColors.Primary;
+        }
+
+        // Chuyen đổi màu nền và màu chữ của nút được chọn trong menu bạn bè.
+        private void ChonNutBanBe(Button nutDuocChon)
+        {
+            Button[] danhSachNut =
+            {
+                btn_LoiMoiKetBan, btn_DanhSachBan
+            };
+            foreach (Button nut in danhSachNut)
+            {
+                nut.BackColor = AppColors.Surface;
+                nut.ForeColor = AppColors.TextSecondary;
+            }
+            nutDuocChon.BackColor = AppColors.Selected;
+            nutDuocChon.ForeColor = AppColors.Primary;
+        }
+
+        // Chuyen đổi màu nền và màu chữ của nút được chọn trong menu cài đặt.
+        private void ChonNutCaiDat(Button nutDuocChon)
+        {
+            Button[] danhSachNut =
+            {
+                btn_BaoMat, btn_TaiKhoan
+            };
+            foreach (Button nut in danhSachNut)
+            {
+                nut.BackColor = AppColors.Surface;
+                nut.ForeColor = AppColors.TextSecondary;
+            }
+            nutDuocChon.BackColor = AppColors.Selected;
+            nutDuocChon.ForeColor = AppColors.Primary;
+        }
+
+        // Chuyển đổi hiển thị các panel trong menu chính, chỉ hiển thị panel được chọn.
+        private void ChuyenPanelMenu(Panel PanelDuocChon)
+        {
+            Panel[] danhSachpanel =
+            {
+                pnl_Chat, pnl_Friend, pnl_Setting
+            };
+            foreach (Panel pnl in danhSachpanel)
+            {
+                pnl.Visible = false;
+            }
+            PanelDuocChon.Visible = true;
+        }
+
+        // Chuyển đổi hiển thị các panel trong menu bạn bè, chỉ hiển thị panel được chọn.
+        private void ChuyenPanelBanBe(Panel PanelDuocChon)
+        {
+            Panel[] danhSachpanel =
+            {
+                pnl_LoiMoiKetBan, pnl_DanhSachBan
+            };
+            foreach (Panel pnl in danhSachpanel)
+            {
+                pnl.Visible = false;
+            }
+            PanelDuocChon.Visible = true;
+        }
+
+        // Chuyển đổi hiển thị các panel trong menu cài đặt, chỉ hiển thị panel được chọn.
+        private void ChuyenPanelCaiDat(Panel PanelDuocChon)
+        {
+            Panel[] danhSachpanel =
+            {
+                pnl_TaiKhoan, pnl_BaoMat
+            };
+            foreach (Panel pnl in danhSachpanel)
+            {
+                pnl.Visible = false;
+            }
+            PanelDuocChon.Visible = true;
+        }
+
+        // Các phương thức xử lý sự kiện hover chuột trên nút đăng xuất, thay đổi màu nền và màu chữ khi chuột vào hoặc rời khỏi nút.
+        private void btn_LogOut_MouseEnter(object sender, EventArgs e)
+        {
+            btn_LogOut.ForeColor = AppColors.Danger;
+        }
+
+        private void btn_LogOut_MouseLeave(object sender, EventArgs e)
+        {
+            btn_LogOut.BackColor = AppColors.Surface;
+            btn_LogOut.ForeColor = AppColors.TextSecondary;
+        }
+
+        // Các phương thức xử lý sự kiện hover chuột trên nút gửi tin nhắn, thay đổi màu nền khi chuột vào hoặc rời khỏi nút.
+        private void btn_Gui_MouseEnter(object sender, EventArgs e)
+        {
+            btn_Gui.BackColor = AppColors.PrimaryHover;
+        }
+
+        private void btn_Gui_MouseLeave(object sender, EventArgs e)
+        {
+            btn_Gui.BackColor = AppColors.Primary;
+        }
+
+        // Các phương thức xử lý sự kiện hover chuột trên nút đổi mật khẩu, thay đổi màu nền khi chuột vào hoặc rời khỏi nút.
+        private void btn_DoiMatKhau_MouseEnter(object sender, EventArgs e)
+        {
+            btn_DoiMatKhau.BackColor = AppColors.PrimaryHover;
+        }
+
+        private void btn_DoiMatKhau_MouseLeave(object sender, EventArgs e)
+        {
+            btn_DoiMatKhau.BackColor = AppColors.Primary;
+        }
+
+        // Các phương thức xử lý sự kiện hover chuột trên nút đổi email, thay đổi màu nền khi chuột vào hoặc rời khỏi nút.
+        private void btn_DoiEmail_MouseEnter(object sender, EventArgs e)
+        {
+            btn_DoiEmail.BackColor = AppColors.PrimaryHover;
+        }
+
+        private void btn_DoiEmail_MouseLeave(object sender, EventArgs e)
+        {
+            btn_DoiEmail.BackColor = AppColors.Primary;
         }
     }
 }

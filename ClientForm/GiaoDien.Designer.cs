@@ -28,6 +28,7 @@
         /// </summary>
         private void InitializeComponent()
         {
+            components = new System.ComponentModel.Container();
             btn_Chat = new Button();
             btn_Friend = new Button();
             btn_Setting = new Button();
@@ -109,6 +110,7 @@
             btn_DanhSachBan = new Button();
             btn_ThemBanBe = new Button();
             lb_TieuDeBanBe = new Label();
+            globalChatTimer = new System.Windows.Forms.Timer(components);
             pnl_Menu.SuspendLayout();
             pnl_Chat.SuspendLayout();
             pnl_HoiThoaiNhom.SuspendLayout();
@@ -202,8 +204,8 @@
             // 
             // pnl_Chat
             // 
-            pnl_Chat.Controls.Add(pnl_HoiThoaiNhom);
             pnl_Chat.Controls.Add(pnl_HoiThoaiCaNhan);
+            pnl_Chat.Controls.Add(pnl_HoiThoaiNhom);
             pnl_Chat.Controls.Add(pnl_List);
             pnl_Chat.Dock = DockStyle.Fill;
             pnl_Chat.Location = new Point(125, 0);
@@ -226,11 +228,15 @@
             // 
             // flp_TinNhanNhom
             // 
+            flp_TinNhanNhom.AutoScroll = true;
             flp_TinNhanNhom.Dock = DockStyle.Fill;
+            flp_TinNhanNhom.FlowDirection = FlowDirection.TopDown;
             flp_TinNhanNhom.Location = new Point(0, 62);
             flp_TinNhanNhom.Name = "flp_TinNhanNhom";
             flp_TinNhanNhom.Size = new Size(621, 475);
             flp_TinNhanNhom.TabIndex = 6;
+            flp_TinNhanNhom.WrapContents = false;
+            flp_TinNhanNhom.SizeChanged += Flp_TinNhanNhom_SizeChanged;
             // 
             // pnl_NhapTinNhanNhom
             // 
@@ -257,6 +263,7 @@
             btn_DinhKemNhom.Size = new Size(56, 44);
             btn_DinhKemNhom.TabIndex = 2;
             btn_DinhKemNhom.UseVisualStyleBackColor = false;
+            btn_DinhKemNhom.Click += btn_DinhKemNhom_Click;
             // 
             // btn_GuiNhom
             // 
@@ -271,6 +278,7 @@
             btn_GuiNhom.Size = new Size(54, 44);
             btn_GuiNhom.TabIndex = 1;
             btn_GuiNhom.UseVisualStyleBackColor = false;
+            btn_GuiNhom.Click += btn_GuiNhom_Click;
             // 
             // txt_NoiDungNhom
             // 
@@ -281,6 +289,7 @@
             txt_NoiDungNhom.PlaceholderText = "Nhập tin nhắn. . .";
             txt_NoiDungNhom.Size = new Size(483, 44);
             txt_NoiDungNhom.TabIndex = 0;
+            txt_NoiDungNhom.KeyDown += txt_NoiDungNhom_KeyDown;
             // 
             // pnl_ChatHeaderNhom
             // 
@@ -1062,17 +1071,24 @@
             lb_TieuDeBanBe.TabIndex = 0;
             lb_TieuDeBanBe.Text = "BẠN BÈ";
             // 
+            // globalChatTimer
+            // 
+            globalChatTimer.Interval = 2000;
+            globalChatTimer.Tick += globalChatTimer_Tick;
+            // 
             // GiaoDien
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1048, 607);
-            Controls.Add(pnl_Setting);
             Controls.Add(pnl_Chat);
+            Controls.Add(pnl_Setting);
             Controls.Add(pnl_Friend);
             Controls.Add(pnl_Menu);
             Name = "GiaoDien";
             Text = "Form1";
+            FormClosed += GiaoDien_FormClosed;
+            Shown += GiaoDien_Shown;
             pnl_Menu.ResumeLayout(false);
             pnl_Chat.ResumeLayout(false);
             pnl_HoiThoaiNhom.ResumeLayout(false);
@@ -1193,5 +1209,6 @@
         private TextBox txt_NoiDungNhom;
         private FlowLayoutPanel flp_TinNhanNhom;
         private Button btn_Nhom;
+        private System.Windows.Forms.Timer globalChatTimer;
     }
 }
