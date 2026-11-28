@@ -204,8 +204,8 @@
             // 
             // pnl_Chat
             // 
-            pnl_Chat.Controls.Add(pnl_HoiThoaiCaNhan);
             pnl_Chat.Controls.Add(pnl_HoiThoaiNhom);
+            pnl_Chat.Controls.Add(pnl_HoiThoaiCaNhan);
             pnl_Chat.Controls.Add(pnl_List);
             pnl_Chat.Dock = DockStyle.Fill;
             pnl_Chat.Location = new Point(125, 0);

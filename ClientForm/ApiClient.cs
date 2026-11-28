@@ -82,6 +82,11 @@ namespace ChatappZalu
             return new Bitmap(source);
         }
 
+        public async Task<byte[]> DownloadFileAsync(string relativePath)
+        {
+            return await http.GetByteArrayAsync(FileUrl(relativePath));
+        }
+
         // ================================================================ tài khoản
 
         public Task<ResultDto> RegisterAsync(string username, string email, string password, string? displayName = null) =>
