@@ -13,26 +13,12 @@ namespace ClientForm
 {
     public partial class GiaoDien : Form
     {
-        private sealed class GlobalMessageLayout
-        {
-            public bool IsMine { get; }
-            public Panel Bubble { get; }
-            public PictureBox Avatar { get; }
-
-            public GlobalMessageLayout(bool isMine, Panel bubble, PictureBox avatar)
-            {
-                IsMine = isMine;
-                Bubble = bubble;
-                Avatar = avatar;
-            }
-        }
+        
 
         private const string GlobalRoomId = "GLOBAL";
         private bool logoutRequestPending = false;
-        private readonly HashSet<long> renderedMessageIds = new HashSet<long>();
+        private TinNhanChat globalchat = null!;
         private readonly Dictionary<string, string?> globalMemberAvatarPaths = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, Image> avatarImageCache = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
-        private long lastGlobalMessageId;
         private bool globalChatLoaded;
         private bool pollingGlobalMessages;
         private bool sendingGlobalMessage;
@@ -47,6 +33,7 @@ namespace ClientForm
             ChuyenPanelMenu(pnl_Chat);
             pnl_HoiThoaiCaNhan.Visible = false;
             pnl_HoiThoaiNhom.Visible = true;
+            globalchat = new TinNhanChat(flp_TinNhanNhom, globalMemberAvatarPaths);
             lb_TenNhom.Text = "Nhóm chat tổng";
             lb_TrangThaiOnlineNhom.Text = "Tất cả tài khoản";
         }
@@ -61,9 +48,7 @@ namespace ClientForm
         {
             globalChatTimer.Stop();
             globalChatTimer.Dispose();
-            foreach (var image in avatarImageCache.Values)
-                image.Dispose();
-            avatarImageCache.Clear();
+            globalchat.Dispose();
         }
 
         private bool loadingGlobalChat;
@@ -84,16 +69,14 @@ namespace ClientForm
                 globalMemberAvatarPaths.Clear();
                 foreach (var member in room.Members)
                     globalMemberAvatarPaths[member.Username] = member.AvatarPath;
-                flp_TinNhanNhom.Controls.Clear();
-                renderedMessageIds.Clear();
-                lastGlobalMessageId = 0;
+                globalchat.Clear();
 
                 foreach (var message in messages)
-                    AddGlobalMessage(message);
+                    globalchat.AddMessage(message);
 
                 globalChatLoaded = true;
                 if (messages.Count == 0)
-                    AddGlobalChatNotice("Chưa có tin nhắn. Hãy gửi lời chào đầu tiên!");
+                    globalchat.ShowNotice("Chưa có tin nhắn. Hãy gửi lời chào đầu tiên!");
             }
             catch (ApiException ex)
             {
@@ -127,9 +110,9 @@ namespace ClientForm
             pollingGlobalMessages = true;
             try
             {
-                var messages = await ApiClientManager.Api.GetNewMessagesAsync(GlobalRoomId, lastGlobalMessageId);
+                var messages = await ApiClientManager.Api.GetNewMessagesAsync(GlobalRoomId, globalchat.LastMessageId);
                 foreach (var message in messages)
-                    AddGlobalMessage(message);
+                    globalchat.AddMessage(message);
                 lb_TrangThaiOnlineNhom.Text = globalRoomMemberCount + " thành viên";
             }
             catch (ApiException ex)
@@ -158,253 +141,7 @@ namespace ClientForm
             }
         }
 
-        private void AddGlobalMessage(MessageDto message)
-        {
-            if (!renderedMessageIds.Add(message.MessageId))
-                return;
-
-            if (message.MessageId > lastGlobalMessageId)
-                lastGlobalMessageId = message.MessageId;
-
-            var flow = flp_TinNhanNhom;
-
-            if (renderedMessageIds.Count == 1 && flow.Controls.Count == 1 && flow.Controls[0] is Label)
-                flow.Controls.Clear();
-
-            int rowWidth = Math.Max(240, flow.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 18);
-
-            const int avatarSize = 38;
-            const int gap = 8;
-
-            int maxBubbleWidth = Math.Max(160, Math.Min(440, rowWidth - avatarSize - gap - 20));
-
-            bool isMine = string.Equals(message.Sender, ApiClientManager.Api.Username, StringComparison.OrdinalIgnoreCase);
-
-            bool hasFile = !message.IsDeleted && !string.IsNullOrWhiteSpace(message.FilePath);
-
-            bool isImage = hasFile && IsImageFile(message.FileName);
-
-            string headerText = message.SenderName + " . " + message.SentAt.ToLocalTime().ToString("HH:mm");
-
-            string filename = Path.GetFileName(message.FileName ?? "Tệp đính kèm");
-
-            string bodyText = message.IsDeleted ? "Tin nhắn đã bị xóa." : message.Content ?? "";
-
-            using var headerFont = new Font("Segoe UI", 9F, FontStyle.Bold);
-            using var bodyFont = new Font("Segoe UI", 10F);
-
-            string measureText = hasFile ? filename : bodyText;
-            Size measuredBody = TextRenderer.MeasureText(measureText, bodyFont, new Size(maxBubbleWidth - 24, int.MaxValue),
-                TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
-            Size measuredHeader = TextRenderer.MeasureText(headerText, headerFont);
-
-            int bubbleWidth = Math.Min(maxBubbleWidth, Math.Max(180, Math.Max(measuredBody.Width, measuredHeader.Width) + 20));
-            int bodyWidth = bubbleWidth - 20;
-            // Tính chiều cao nội dung
-            int contentHeight = 0;
-            if (isImage)
-                contentHeight = 180;
-            else if (hasFile)
-                contentHeight = 46;
-            else
-            {
-                contentHeight = Math.Max(20, TextRenderer.MeasureText(bodyText, bodyFont, new Size(bodyWidth, int.MaxValue),
-                    TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + 2);
-            }
-            // Chiều cao phần nội dung
-            int bubbleHeight = 30 + contentHeight;
-            // Nếu có nội dung mô tả thì cộng thêm chiều cao
-            int captionHeight = 0;
-
-            if (hasFile && !string.IsNullOrWhiteSpace(bodyText))
-            {
-                captionHeight = TextRenderer.MeasureText(bodyText, bodyFont,
-                    new Size(bodyWidth, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + 6;
-
-                bubbleHeight += captionHeight;
-            }
-
-            bubbleHeight += 18;
-
-            // Tạo dòng tin nhắn
-            var row = new Panel
-            {
-                Width = rowWidth,
-                Height = bubbleHeight + 8,
-                Margin = new Padding(4),
-                BackColor = Color.Transparent
-            };
-
-            // Tạo bong bóng tin nhắn
-            var bubble = new Panel
-            {
-                Size = new Size(bubbleWidth, bubbleHeight),
-
-                Location = new Point(isMine ? rowWidth - bubbleWidth - avatarSize - gap - 8 : avatarSize + gap + 8, 4),
-                BackColor = isMine ? Color.FromArgb(219, 234, 254) : Color.White,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-
-            // Tên người gửi và thời gian
-            var header = new Label
-            {
-                AutoSize = false,
-                Text = headerText,
-
-                TextAlign = isMine ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft,
-
-                Font = headerFont,
-                ForeColor = Color.FromArgb(71, 85, 105),
-                Location = new Point(10, 7),
-                Size = new Size(bodyWidth, 18)
-            };
-
-            bubble.Controls.Add(header);
-
-            int contentY = 30;
-
-            // TRƯỜNG HỢP 1: TIN NHẮN CÓ HÌNH ẢNH
-            if (isImage)
-            {
-                var picture = new PictureBox
-                {
-                    Location = new Point(10, contentY),
-                    Size = new Size(bodyWidth, 180),
-                    SizeMode = PictureBoxSizeMode.Zoom,
-                    BackColor = Color.FromArgb(241, 245, 249),
-                    BorderStyle = BorderStyle.FixedSingle
-                };
-
-                var loadingLabel = new Label
-                {
-                    Dock = DockStyle.Fill,
-                    Text = "Đang tải hình ảnh...",
-                    TextAlign = ContentAlignment.MiddleCenter,
-                    ForeColor = Color.Gray
-                };
-
-                picture.Controls.Add(loadingLabel);
-
-                // Giải phóng Image khi PictureBox bị hủy
-                picture.Disposed += (s, e) =>
-                {
-                    picture.Image?.Dispose();
-                };
-
-                bubble.Controls.Add(picture);
-
-                // Tải hình ảnh từ WebService
-                _ = LoadMessageImageAsync(
-                    picture,
-                    loadingLabel,
-                    message.FilePath!
-                );
-
-                contentY += 186;
-            }
-            // TRƯỜNG HỢP 2: TIN NHẮN CÓ TỆP
-            else if (hasFile)
-            {
-                string filePath = message.FilePath!;
-
-                var fileLink = new LinkLabel
-                {
-                    AutoSize = false,
-                    Text = "📎  " + filename,
-                    Location = new Point(10, contentY),
-                    Size = new Size(bodyWidth, 46),
-                    Font = bodyFont,
-                    TextAlign = ContentAlignment.MiddleLeft,
-                    LinkColor = Color.FromArgb(37, 99, 235),
-                    ActiveLinkColor = Color.FromArgb(29, 78, 216),
-                    LinkBehavior = LinkBehavior.HoverUnderline,
-                    AutoEllipsis = true
-                };
-
-                fileLink.LinkClicked += async (s, e) =>
-                {
-                    await DownloadMessageFileAsync(filePath, filename);
-                };
-
-                bubble.Controls.Add(fileLink);
-
-                contentY += 50;
-            }
-            // TRƯỜNG HỢP 3: TIN NHẮN VĂN BẢN
-            else
-            {
-                var body = new Label
-                {
-                    AutoSize = false,
-                    Text = bodyText,
-                    Font = bodyFont,
-                    Location = new Point(10, contentY),
-                    Size = new Size(bodyWidth, contentHeight)
-                };
-
-                bubble.Controls.Add(body);
-            }
-
-            // Nội dung mô tả ảnh hoặc tệp
-            if (hasFile && !string.IsNullOrWhiteSpace(bodyText))
-            {
-                var caption = new Label
-                {
-                    AutoSize = false,
-                    Text = bodyText,
-                    Font = bodyFont,
-                    Location = new Point(10, contentY),
-                    Size = new Size(bodyWidth, captionHeight)
-                };
-
-                bubble.Controls.Add(caption);
-            }
-
-            // Avatar người gửi
-            var avatar = new PictureBox
-            {
-                Size = new Size(avatarSize, avatarSize),
-
-                Location = new Point(isMine ? rowWidth - avatarSize - 8 : 8, (row.Height - avatarSize) / 2),
-                BackColor = Color.FromArgb(203, 213, 225),
-                SizeMode = PictureBoxSizeMode.Zoom,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-
-            var initials = new Label
-            {
-                Dock = DockStyle.Fill,
-                Text = GetInitials(message.SenderName),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(30, 41, 59),
-                BackColor = Color.Transparent
-            };
-
-            avatar.Controls.Add(initials);
-
-            row.Controls.Add(bubble);
-            row.Controls.Add(avatar);
-
-            row.Tag = new GlobalMessageLayout(
-                isMine,
-                bubble,
-                avatar
-            );
-
-            flow.Controls.Add(row);
-            flow.ScrollControlIntoView(row);
-
-            // Tải avatar người gửi
-            if (globalMemberAvatarPaths.TryGetValue(message.Sender, out string? avatarPath) && !string.IsNullOrWhiteSpace(avatarPath))
-            {
-                _ = LoadAvatarAsync(
-                    avatar,
-                    initials,
-                    avatarPath
-                );
-            }
-        }
+        
         private bool IsImageFile(string? fileName)
         {
             if (string.IsNullOrWhiteSpace(fileName))
@@ -479,72 +216,6 @@ namespace ClientForm
                 );
             }
         }
-        private void Flp_TinNhanNhom_SizeChanged(object? sender, EventArgs e)
-        {
-            int rowWidth = Math.Max(240, flp_TinNhanNhom.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 18);
-            foreach (Control control in flp_TinNhanNhom.Controls)
-            {
-                if (control is not Panel row || !(row.Tag is GlobalMessageLayout layout))
-                    continue;
-
-                row.Width = rowWidth;
-                int bubbleWidth = layout.Bubble.Width;
-                layout.Bubble.Location = new Point(
-                    layout.IsMine ? rowWidth - bubbleWidth - layout.Avatar.Width - 16 : layout.Avatar.Width + 16,
-                    4);
-                layout.Avatar.Location = new Point(
-                    layout.IsMine ? rowWidth - layout.Avatar.Width - 8 : 8,
-                    (row.Height - layout.Avatar.Height) / 2);
-            }
-        }
-
-        private static string GetInitials(string displayName)
-        {
-            string[] parts = displayName.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length > 1)
-                return (parts[0][0].ToString() + parts[parts.Length - 1][0]).ToUpperInvariant();
-            return displayName.Length == 0 ? "?" : displayName.Substring(0, 1).ToUpperInvariant();
-        }
-
-        private async System.Threading.Tasks.Task LoadAvatarAsync(PictureBox picture, Label initials, string path)
-        {
-            try
-            {
-                if (!avatarImageCache.TryGetValue(path, out Image? image))
-                {
-                    image = await ApiClientManager.Api.DownloadImageAsync(path);
-                    if (IsDisposed || picture.IsDisposed)
-                    {
-                        image.Dispose();
-                        return;
-                    }
-                    avatarImageCache[path] = image;
-                }
-
-                if (!IsDisposed && !picture.IsDisposed)
-                {
-                    picture.Image = image;
-                    initials.Visible = false;
-                }
-            }
-            catch
-            {
-                // Giữ avatar chữ cái nếu ảnh chưa có hoặc không tải được.
-            }
-        }
-
-        private void AddGlobalChatNotice(string text)
-        {
-            flp_TinNhanNhom.Controls.Clear();
-            flp_TinNhanNhom.Controls.Add(new Label
-            {
-                AutoSize = true,
-                Text = text,
-                Font = new Font("Segoe UI", 10F),
-                ForeColor = Color.Gray,
-                Margin = new Padding(12)
-            });
-        }
 
         private async void btn_DinhKemNhom_Click(object sender, EventArgs e)
         {
@@ -565,10 +236,10 @@ namespace ClientForm
                     var filePath = dialog.FileName;
                     //Kiem tra kich thuoc file truoc khi gui, neu lon hon 20MB thi hien thong bao loi
                     FileInfo fileInfo = new FileInfo(filePath);
-                    if(fileInfo.Length > 10 * 1024 * 1024)
+                    if(fileInfo.Length > 20 * 1024 * 1024)
                     {
                         MessageBox.Show(
-                            "Kích thước tệp quá lớn. Vui lòng chọn tệp nhỏ hơn 10MB.",
+                            "Kích thước tệp quá lớn. Vui lòng chọn tệp nhỏ hơn 20MB.",
                             "Gửi tệp thất bại",
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Warning);
@@ -576,7 +247,7 @@ namespace ClientForm
                     }
                     var message = await ApiClientManager.Api.SendFileAsync(GlobalRoomId, filePath, content);
                     txt_NoiDungNhom.Clear();
-                    AddGlobalMessage(message);
+                    globalchat.AddMessage(message);
                     globalChatLoaded = true;
                 }
             }
@@ -614,7 +285,7 @@ namespace ClientForm
             {
                 var message = await ApiClientManager.Api.SendMessageAsync(GlobalRoomId, content);
                 txt_NoiDungNhom.Clear();
-                AddGlobalMessage(message);
+                globalchat.AddMessage(message);
                 globalChatLoaded = true;
             }
             catch (ApiException ex)
