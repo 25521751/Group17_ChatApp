@@ -236,7 +236,6 @@
             flp_TinNhanNhom.Size = new Size(621, 475);
             flp_TinNhanNhom.TabIndex = 6;
             flp_TinNhanNhom.WrapContents = false;
-            flp_TinNhanNhom.SizeChanged += Flp_TinNhanNhom_SizeChanged;
             // 
             // pnl_NhapTinNhanNhom
             // 
