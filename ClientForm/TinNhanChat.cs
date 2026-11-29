@@ -1,13 +1,13 @@
 ﻿using ChatappZalu;
 using System;
 using System.Collections.Generic;
-using System.Numerics;
-using System.Security;
 using System.Text;
 
 namespace ClientForm
 {
+    /// <summary>
     /// Lưu vị trí của 1 dòng tin nhắn để căn lại khi form đổi kích thước.
+    /// </summary>
     internal sealed class MessageRowLayout
     {
         public bool IsMine { get; }
@@ -30,7 +30,7 @@ namespace ClientForm
         private const int AvatarSize = 38;
         private const int Gap = 8;
 
-        //Khung sẽ chứa tin nhắn.Đây là chỗ khiến class dùng lại được: mỗi đối tượng được truyền một flow khác nhau.
+        //Khung sẽ chứa tin nhắn. Đây là chỗ khiến class dùng lại được: mỗi đối tượng được truyền một flow khác nhau.
         private readonly FlowLayoutPanel flow;
         //Danh sách id các tin đã vẽ. HashSet không chứa phần tử trùng, dùng để tránh vẽ một tin hai lần.
         private readonly HashSet<long> renderedMessageIds = new();
@@ -48,7 +48,7 @@ namespace ClientForm
         {
             this.flow = flow;
             this.avatarPaths = avatarPaths ?? new Dictionary<string, string?> (StringComparer.OrdinalIgnoreCase);
-            flow.SizeChanged += (s, e) => Relayout(); 
+            flow.SizeChanged += (s, e) => Relayout(); //Tự căn lại tin nhắn khi khung đổi kích thước
         }
 
         public void Clear()
@@ -87,18 +87,19 @@ namespace ClientForm
                 flow.Controls.Clear();
 
             //Tính kích thước và phân loại
-            int rowWidth = GetRowWidth(); //hiều rộng một dòng.
+            int rowWidth = GetRowWidth(); //Chiều rộng một dòng.
             int maxBubbleWidth = Math.Max(160, Math.Min(440, rowWidth - AvatarSize - Gap - 20)); //Kích thước bong bóng chat tối đa
             //Kiểm tra tin nhắn người gửi là mình hay không 
             bool isMine = string.Equals(message.Sender, ApiClientManager.Api.Username, StringComparison.OrdinalIgnoreCase);
 
-            //Kiểm tra loại tin đươc gửi là file hay ảnh( nếu cả 2 đều sai thì là tin nhắn thường)
+            //hasFile: có tệp (gồm cả ảnh). isImage: là tệp và đuôi là ảnh. Cả hai sai thì là tin chữ
             bool hasFile = !message.IsDeleted && !string.IsNullOrWhiteSpace(message.FilePath);
             bool isImage = hasFile && IsImageFile(message.FileName);
             string headerText = message.SenderName + " . " + message.SentAt.ToLocalTime().ToString("HH:mm");
             string fileName = Path.GetFileName(message.FileName ?? "Tệp đính kèm");
             string bodyText = message.IsDeleted ? "Tin nhắn đã bị xóa" : message.Content ?? "";
             
+            //Font chỉ dung để đo chữ tự giải phóng khi hàm kết thúc 
             using var headerFont=new Font("Segoe UI", 9F, FontStyle.Bold);
             using var bodyFont = new Font("Segoe UI", 10F);
             const TextFormatFlags wrapFlags = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl;
@@ -108,7 +109,7 @@ namespace ClientForm
             Size measureBody = TextRenderer.MeasureText(measureText, bodyFont, new Size(maxBubbleWidth - 24, int.MaxValue), wrapFlags);
             Size measureHeader = TextRenderer.MeasureText(headerText, headerFont);
 
-            //Lấy kích thước chiều rông vừa đủ cho chữ trong bong bóng 
+            //Lấy kích thước chiều rộng vừa đủ cho chữ trong bong bóng 
             int bubbleWidth = Math.Min(maxBubbleWidth, Math.Max(180, Math.Max(measureBody.Width, measureHeader.Width) + 20));  
             int bodyWidth = bubbleWidth - 20; //Chiều rộng vùng chứa nội dung trong bong bóng(bubbleWidth)
 
@@ -121,16 +122,16 @@ namespace ClientForm
             else
                 contentHeight = Math.Max(20, TextRenderer.MeasureText(bodyText, bodyFont, new Size(bodyWidth, int.MaxValue), wrapFlags).Height + 2);
 
-            int bubbleHeight = 30 + contentHeight; //Chiều cao bong bóng chat chứ nội dung 
+            int bubbleHeight = 30 + contentHeight; //Chiều cao tạm: 30px cho header + nội dung
 
-            //Tính chiều cao của nội dung tin nhắn khi có thêm Tệp và hình ảnh
+            //Tính chiều cao chú thích (chữ đi kèm ảnh/tệp) rồi cộng vào bong bóng
             int captionHeight = 0;
             if(hasFile && !string.IsNullOrWhiteSpace(bodyText))
             {
                 captionHeight = TextRenderer.MeasureText(bodyText, bodyFont, new Size(bodyWidth, int.MaxValue), wrapFlags).Height + 6;
                 bubbleHeight += captionHeight;
             }
-            bubbleHeight += 18;
+            bubbleHeight += 18;//Cộng 18px đệm phia dưới 
 
             //Thiết kế bong bóng chat sau khi đã tính toán kích thước 
 
@@ -164,13 +165,13 @@ namespace ClientForm
 
             if (isImage)
             {
-                contentY = AddImageContent(bubble, message.FilePath!, bodyWidth, contentY);// Xác định tiếp vị trí chèn nội dung nếu là ảnh 
+                contentY = AddImageContent(bubble, message.FilePath!, bodyWidth, contentY);// //Thêm khung ảnh vào bong bóng, trả về Y mới để đặt chú thích bên dưới
             }
             else if (hasFile)
             {
                 contentY = AddFileContent(bubble, message.FilePath!, fileName, bodyFont, bodyWidth, contentY);// Tương tự như trên
             }
-            else
+            else//Tin nhắn chữ thường chứa nội dung 
             {
                 bubble.Controls.Add(new Label
                 {
@@ -183,7 +184,7 @@ namespace ClientForm
                 });
             }
 
-            //Thêm nội dung tin nhắn nếu trước đó là ảnh/file 
+            ////Thêm chú thích bên dưới ảnh/tệp (nếu người gửi có nhập chữ)
             if (hasFile && !string.IsNullOrWhiteSpace(bodyText))
             {
                 bubble.Controls.Add(new Label
@@ -217,21 +218,21 @@ namespace ClientForm
             };
             avatar.Controls.Add(initials);
 
-            //Gôp bong bóng chat và avatar vào lại với nhau 
+            //Gộp bong bóng chat và avatar vào lại với nhau 
             row.Controls.Add(bubble);
             row.Controls.Add(avatar);
-            row.Tag = new MessageRowLayout(isMine, bubble, avatar);
+            row.Tag = new MessageRowLayout(isMine, bubble, avatar); //Cất thông tin vào Tag để Relayout() lấy lại khi căn vị trí.
 
-            //Sau khi gộp xong thì gán vào panel tin nhắn
+            ////Thêm dòng tin nhắn vào khung chat (flow)
             flow.Controls.Add(row);
             flow.ScrollControlIntoView(row);//Tự động cuộn xuống khi tin nhắn mới xuất hiện
 
-            //Nếu user có ảnh thì tải lên thay vì chứ cái 
+            //Nếu user có ảnh thì tải lên thay vì chữ cái 
             if (avatarPaths.TryGetValue(message.Sender, out string? avatarPath) && !string.IsNullOrWhiteSpace(avatarPath))
-                _ = LoadAvatarAsync(avatar, initials, avatarPath);
+                _ = LoadAvatarAsync(avatar, initials, avatarPath); //Chạy ngầm, không chờ kết quả để giao diện không bị đứng.
         }
 
-        //Tính chiều rộng tin nhắn 
+        ////Căn lại các dòng tin khi khung chat đổi kích thước
         public void Relayout()
         {
             int rowWidth = GetRowWidth();
@@ -277,7 +278,7 @@ namespace ClientForm
                 ForeColor = Color.Gray
             };
             picture.Controls.Add(loadingLabel);
-            picture.Disposed += (s, e) => picture.Image?.Dispose();
+            picture.Disposed += (s, e) => picture.Image?.Dispose(); //Giải phóng ảnh khi khung ảnh bị hủy.
             bubble.Controls.Add(picture);
 
             _ = LoadMessageImageAsync(picture, loadingLabel, filePath);
@@ -292,7 +293,7 @@ namespace ClientForm
                 Text = "📎  " + fileName,
                 Location = new Point(10, contentY),
                 Size = new Size(bodyWidth, 46),
-                Font = (Font)bodyFont.Clone(),
+                Font = (Font)bodyFont.Clone(), //Dùng bản sao vì bodyFont sẽ bị giải phóng khi AddMessage kết thúc.
                 TextAlign = ContentAlignment.MiddleLeft,
                 LinkColor = AppColors.Primary,
                 ActiveLinkColor = AppColors.PrimaryHover,
@@ -304,7 +305,7 @@ namespace ClientForm
 
             return contentY + 50;
         }
-        //Tính chiều rộng 
+        //Chiều rộng 1 dòng = chiều rộng khung trừ thanh cuộn trừ 18px, tối thiểu 240
         private int GetRowWidth() =>
             Math.Max(240, flow.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 18);
         //Xác định vị trí bong bóng chat 
@@ -317,7 +318,7 @@ namespace ClientForm
             string ext = Path.GetExtension(fileName).ToLowerInvariant();
             return ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp";
         }
-        //Lấy chứ cái trong user cho avatar 
+        //Lấy chữ cái viết tắt từ tên hiển thị
         private static string GetInitials(string displayName)
         {
             string[] parts = displayName.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
