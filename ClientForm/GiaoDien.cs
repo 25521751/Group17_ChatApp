@@ -500,7 +500,48 @@ namespace ClientForm
         //Chức năng đổi email trong giao diện người dùng, chuaw có logic xử lý, chỉ có phần khai báo sự kiện
         private async void btn_DoiEmail_Click(object sender, EventArgs e)
         {
+            string newEmail = txt_EmailMoi.Text.Trim();
+            string password = txt_XacNhanMatKhauDoiEmail.Text;
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                MessageBox.Show("Vui lòng nhập mật khẩu để xác nhận đổi email.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(newEmail))
+            {
+                MessageBox.Show("Vui lòng nhập email mới.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            btn_DoiEmail.Enabled = false;
+            try
+            {
+                await ApiClientManager.Api.ChangeEmailAsync(newEmail, password);
+                MessageBox.Show("Đổi email thành công!", "Zalu", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                txt_EmailMoi.Clear();
+                txt_XacNhanMatKhauDoiEmail.Clear();
+                await LoadAccountProfileAsync();
 
+            }
+            catch (ApiException ex)
+            {
+                string errorMessage = ex.Code switch
+                {
+                    "WRONG_PASSWORD" => "Mật khẩu không đúng.",
+                    "INVALID_EMAIL" => "Email không hợp lệ.",
+                    "Email_EXISTS" => "Email đã được sử dụng.",
+                    "CANNOT_CONNECT" => "Không thể kết nối tới WebService.",
+                    _=>ex.StatusCode==401 ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : "Không thể đổi email qua WebService."
+                };
+                MessageBox.Show(errorMessage, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Đổi email thất bại.\n" + ex.Message, "Lỗi kết nối", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                btn_DoiEmail.Enabled = true;
+            }
         }
         // Chức năng đổi mật khẩu trong giao diện người dùng, kiểm tra các trường nhập liệu và gọi API để thay đổi mật khẩu.
         private async void btn_DoiMatKhau_Click(object sender, EventArgs e)

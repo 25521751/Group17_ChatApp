@@ -65,6 +65,8 @@
             lb_TieuDe = new Label();
             pnl_Setting = new Panel();
             pnl_BaoMat = new Panel();
+            txt_XacNhanMatKhauDoiEmail = new TextBox();
+            lb_XacNhanMatKhauDoiEmail = new Label();
             btn_DoiEmail = new Button();
             txt_EmailMoi = new TextBox();
             lb_EmailMoi = new Label();
@@ -556,6 +558,8 @@
             // 
             pnl_BaoMat.BackColor = Color.White;
             pnl_BaoMat.BorderStyle = BorderStyle.FixedSingle;
+            pnl_BaoMat.Controls.Add(txt_XacNhanMatKhauDoiEmail);
+            pnl_BaoMat.Controls.Add(lb_XacNhanMatKhauDoiEmail);
             pnl_BaoMat.Controls.Add(btn_DoiEmail);
             pnl_BaoMat.Controls.Add(txt_EmailMoi);
             pnl_BaoMat.Controls.Add(lb_EmailMoi);
@@ -575,6 +579,24 @@
             pnl_BaoMat.Size = new Size(779, 607);
             pnl_BaoMat.TabIndex = 10;
             // 
+            // txt_XacNhanMatKhauDoiEmail
+            // 
+            txt_XacNhanMatKhauDoiEmail.Font = new Font("Segoe UI", 12F);
+            txt_XacNhanMatKhauDoiEmail.Location = new Point(295, 440);
+            txt_XacNhanMatKhauDoiEmail.Name = "txt_XacNhanMatKhauDoiEmail";
+            txt_XacNhanMatKhauDoiEmail.Size = new Size(314, 29);
+            txt_XacNhanMatKhauDoiEmail.TabIndex = 14;
+            // 
+            // lb_XacNhanMatKhauDoiEmail
+            // 
+            lb_XacNhanMatKhauDoiEmail.AutoSize = true;
+            lb_XacNhanMatKhauDoiEmail.Font = new Font("Segoe UI", 12F);
+            lb_XacNhanMatKhauDoiEmail.Location = new Point(77, 443);
+            lb_XacNhanMatKhauDoiEmail.Name = "lb_XacNhanMatKhauDoiEmail";
+            lb_XacNhanMatKhauDoiEmail.Size = new Size(141, 21);
+            lb_XacNhanMatKhauDoiEmail.TabIndex = 13;
+            lb_XacNhanMatKhauDoiEmail.Text = "xác nhận Mật Khẩu";
+            // 
             // btn_DoiEmail
             // 
             btn_DoiEmail.BackColor = Color.FromArgb(37, 99, 235);
@@ -582,7 +604,7 @@
             btn_DoiEmail.FlatStyle = FlatStyle.Flat;
             btn_DoiEmail.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
             btn_DoiEmail.ForeColor = Color.White;
-            btn_DoiEmail.Location = new Point(78, 461);
+            btn_DoiEmail.Location = new Point(78, 495);
             btn_DoiEmail.Name = "btn_DoiEmail";
             btn_DoiEmail.Size = new Size(175, 39);
             btn_DoiEmail.TabIndex = 12;
@@ -595,7 +617,7 @@
             // txt_EmailMoi
             // 
             txt_EmailMoi.Font = new Font("Segoe UI", 12F);
-            txt_EmailMoi.Location = new Point(296, 394);
+            txt_EmailMoi.Location = new Point(296, 376);
             txt_EmailMoi.Name = "txt_EmailMoi";
             txt_EmailMoi.Size = new Size(314, 29);
             txt_EmailMoi.TabIndex = 11;
@@ -604,7 +626,7 @@
             // 
             lb_EmailMoi.AutoSize = true;
             lb_EmailMoi.Font = new Font("Segoe UI", 12F);
-            lb_EmailMoi.Location = new Point(78, 397);
+            lb_EmailMoi.Location = new Point(78, 379);
             lb_EmailMoi.Name = "lb_EmailMoi";
             lb_EmailMoi.Size = new Size(80, 21);
             lb_EmailMoi.TabIndex = 10;
@@ -1080,8 +1102,8 @@
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1048, 607);
-            Controls.Add(pnl_Chat);
             Controls.Add(pnl_Setting);
+            Controls.Add(pnl_Chat);
             Controls.Add(pnl_Friend);
             Controls.Add(pnl_Menu);
             Name = "GiaoDien";
@@ -1209,5 +1231,7 @@
         private FlowLayoutPanel flp_TinNhanNhom;
         private Button btn_Nhom;
         private System.Windows.Forms.Timer globalChatTimer;
+        private TextBox txt_XacNhanMatKhauDoiEmail;
+        private Label lb_XacNhanMatKhauDoiEmail;
     }
 }
