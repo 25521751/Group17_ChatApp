@@ -95,7 +95,7 @@ namespace ClientForm
             //hasFile: có tệp (gồm cả ảnh). isImage: là tệp và đuôi là ảnh. Cả hai sai thì là tin chữ
             bool hasFile = !message.IsDeleted && !string.IsNullOrWhiteSpace(message.FilePath);
             bool isImage = hasFile && IsImageFile(message.FileName);
-            string headerText = message.SenderName + " . " + message.SentAt.ToLocalTime().ToString("HH:mm");
+            string headerText = message.SenderName + " . " + message.SentAt.ToString("HH:mm") /* giờ từ SQL Server đã là giờ máy chủ, không ToLocalTime() nữa (bị lệch +7) */;
             string fileName = Path.GetFileName(message.FileName ?? "Tệp đính kèm");
             string bodyText = message.IsDeleted ? "Tin nhắn đã bị xóa" : message.Content ?? "";
             

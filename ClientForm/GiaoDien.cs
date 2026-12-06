@@ -36,12 +36,16 @@ namespace ClientForm
             globalchat = new TinNhanChat(flp_TinNhanNhom, globalMemberAvatarPaths);
             lb_TenNhom.Text = "Nhóm chat tổng";
             lb_TrangThaiOnlineNhom.Text = "Tất cả tài khoản";
+            KhoiTaoNhanTinRieng();   // GiaoDien.NhanTinRieng.cs
+            KhoiTaoBanBe();          // GiaoDien.BanBe.cs
         }
 
         private async void GiaoDien_Shown(object? sender, EventArgs e)
         {
             await LoadGlobalChatAsync();
             if (globalChatLoaded) globalChatTimer.Start();
+            await TaiDanhSachTroChuyenAsync(showError: false);
+            roomListTimer.Start();
         }
 
         private void GiaoDien_FormClosed(object? sender, FormClosedEventArgs e)
@@ -49,6 +53,7 @@ namespace ClientForm
             globalChatTimer.Stop();
             globalChatTimer.Dispose();
             globalchat.Dispose();
+            DungNhanTinRieng();
         }
 
         private bool loadingGlobalChat;
@@ -324,23 +329,37 @@ namespace ClientForm
         {
             ChonNutMenu(btn_Chat);
             ChuyenPanelMenu(pnl_Chat);
+            roomListTimer.Start();
+            await TaiDanhSachTroChuyenAsync(showError: false);
+            if (currentPrivateRoomId != null)
+            {
+                privateChatTimer.Start();   // đang mở chat riêng: chỉ polling phòng đó
+                return;
+            }
             if (!globalChatLoaded)
                 await LoadGlobalChatAsync();
             if (globalChatLoaded) globalChatTimer.Start();
         }
 
-        private void btn_Friend_Click(object sender, EventArgs e)
+        private async void btn_Friend_Click(object sender, EventArgs e)
         {
             globalChatTimer.Stop();
+            privateChatTimer.Stop();
+            roomListTimer.Stop();
             ChonNutMenu(btn_Friend);
             ChuyenPanelMenu(pnl_Friend);
             ChuyenPanelBanBe(pnl_DanhSachBan);
             ChonNutBanBe(btn_DanhSachBan);
+            showingSearchResults = false;
+            await TaiDanhSachBanBeAsync();
+            await TaiLoiMoiKetBanAsync();   // cập nhật số lời mời trên nút "Lời Mời"
         }
 
         private async void btn_Setting_Click(object sender, EventArgs e)
         {
             globalChatTimer.Stop();
+            privateChatTimer.Stop();
+            roomListTimer.Stop();
             ChonNutMenu(btn_Setting);
             ChuyenPanelMenu(pnl_Setting);
             ChuyenPanelCaiDat(pnl_TaiKhoan);
@@ -488,13 +507,7 @@ namespace ClientForm
 
         private async void btn_Nhom_Click(object sender, EventArgs e)
         {
-            pnl_HoiThoaiCaNhan.Visible = false;
-            pnl_HoiThoaiNhom.Visible = true;
-            btn_Nhom.BackColor = AppColors.Selected;
-            if (!globalChatLoaded)
-                await LoadGlobalChatAsync();
-            if (globalChatLoaded && pnl_Chat.Visible)
-                globalChatTimer.Start();
+            await MoChatTongAsync();   // GiaoDien.NhanTinRieng.cs: đóng chat riêng, mở lại Nhóm chat tổng
         }
 
         //Chức năng đổi email trong giao diện người dùng, chuaw có logic xử lý, chỉ có phần khai báo sự kiện
@@ -605,16 +618,18 @@ namespace ClientForm
             ChuyenPanelCaiDat(pnl_BaoMat);
             ChonNutCaiDat(btn_BaoMat);
         }
-        private void btn_DanhSachBan_Click(object sender, EventArgs e)
+        private async void btn_DanhSachBan_Click(object sender, EventArgs e)
         {
             ChuyenPanelBanBe(pnl_DanhSachBan);
             ChonNutBanBe(btn_DanhSachBan);
+            await TaiDanhSachBanBeAsync();
         }
 
-        private void btn_LoiMoiKetBan_Click(object sender, EventArgs e)
+        private async void btn_LoiMoiKetBan_Click(object sender, EventArgs e)
         {
             ChuyenPanelBanBe(pnl_LoiMoiKetBan);
             ChonNutBanBe(btn_LoiMoiKetBan);
+            await TaiLoiMoiKetBanAsync();
         }
 
         // Các phương thức xử lý giao diện người dùng: chọn nút menu, chuyển panel, xử lý sự kiện click, hover, v.v.
