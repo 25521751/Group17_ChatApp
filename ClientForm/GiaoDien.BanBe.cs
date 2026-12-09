@@ -24,6 +24,7 @@ namespace ClientForm
         private static readonly Font FontNut = new("Segoe UI", 9.5F, FontStyle.Bold);
 
         private List<UserDto> friends = new();
+        private readonly Dictionary<string, Image> avatarCache = new(); // cache avatar của bạn bè và người dùng đã tìm kiếm, key = avatarpath
         private bool showingSearchResults;
         private bool loadingFriends;
 
@@ -142,7 +143,6 @@ namespace ClientForm
             {
                 var results = await ApiClientManager.Api.SearchUsersAsync(keyword);
                 showingSearchResults = true;
-
                 BatDauVe(flp_DanhSachban);
                 flp_DanhSachban.Controls.Add(TaoTieuMuc(flp_DanhSachban, $"Kết quả tìm \"{keyword}\" ({results.Count})"));
                 if (results.Count == 0)
@@ -324,7 +324,7 @@ namespace ClientForm
         }
 
         /// <summary>Một dòng người dùng: avatar tròn, tên, dòng phụ, các nút bên phải.</summary>
-        private static Panel TaoDongNguoiDung(FlowLayoutPanel flp, UserDto user, string subtitle, bool online, params Button[] buttons)
+        private Panel TaoDongNguoiDung(FlowLayoutPanel flp, UserDto user, string subtitle, bool online, params Button[] buttons)
         {
             int width = RowWidth(flp);
             var row = new Panel
@@ -335,7 +335,7 @@ namespace ClientForm
                 BorderStyle = BorderStyle.FixedSingle
             };
 
-            var avatar = TaoAvatarTron(VietTat(user.DisplayName), MauAvatar(user.Username), 44);
+            var avatar = TaoAvatarTron(VietTat(user.DisplayName), MauAvatar(user.DisplayName), 44);
             avatar.Location = new Point(10, 9);
             row.Controls.Add(avatar);
 
@@ -362,7 +362,6 @@ namespace ClientForm
                 Location = new Point(66, 33),
                 Size = new Size(width - 66 - buttonsWidth - 12, 20)
             });
-
             // Xếp nút từ phải sang trái (dùng for ngược, không dùng Reverse() vì .NET 10 có thể hiểu nhầm thành Span.Reverse)
             int x = width - 12;
             for (int i = buttons.Length - 1; i >= 0; i--)
@@ -373,7 +372,47 @@ namespace ClientForm
                 row.Controls.Add(button);
                 x -= 8;
             }
+            if (!string.IsNullOrWhiteSpace(user.AvatarPath))
+                _ = LoadAvatarAsync(avatar, row, avatar.Controls.OfType<Label>().FirstOrDefault(), user.AvatarPath); // tải avatar từ server nếu có
+            avatar.Click += (s, e) =>
+            {
+                using var profileForm = new Profile(user.Username, avatar.Image);
+                profileForm.ShowDialog();
+            };
+            var lb = avatar.Controls[0];
+            lb.Click += (s, e) =>
+            {
+                using var profileForm = new Profile(user.Username, avatar.Image);
+                profileForm.ShowDialog();
+            };
             return row;
+        }
+        private async Task LoadAvatarAsync(PictureBox picture, Panel flow, Label? initials, string path)
+        {
+            if (initials != null) initials.Visible = false;
+            try
+            {
+                if (!avatarCache.TryGetValue(path, out Image? image))
+                {
+                    image = await ApiClientManager.Api.DownloadImageAsync(path);
+                    if(image == null) return;
+                    if (flow.IsDisposed || picture.IsDisposed)
+                    {
+                        image.Dispose();
+                        return;
+                    }
+                    avatarCache[path] = image;
+                }
+
+                if (!flow.IsDisposed && !picture.IsDisposed)
+                {
+                    picture.Image = image;
+                }
+            }
+            catch
+            {
+                // Giữ avatar chữ cái nếu không tải được ảnh.
+            }
         }
     }
 }

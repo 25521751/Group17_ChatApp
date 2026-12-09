@@ -28,6 +28,11 @@ namespace ClientForm
     /// nên trạng thái (tin đã vẽ, id tin cuối) không bị lẫn vào nhau.
     internal sealed class TinNhanChat : IDisposable
     {
+        private static readonly Color[] MauAvatarList =
+        {
+            Color.FromArgb(37, 99, 235), Color.FromArgb(13, 148, 136), Color.FromArgb(234, 88, 12),
+            Color.FromArgb(147, 51, 234), Color.FromArgb(219, 39, 119), Color.FromArgb(71, 85, 105)
+        };
         private const int AvatarSize = 42;
         private const int Gap = 8;
 
@@ -203,7 +208,7 @@ namespace ClientForm
             {
                 Size = new Size(AvatarSize, AvatarSize),
                 Location = new Point(isMine ? rowWidth - AvatarSize - 8 : 8, (row.Height - AvatarSize) / 2),
-                BackColor = Color.FromArgb(203, 213, 225),
+                BackColor = MauAvatar(message.SenderName),
                 SizeMode = PictureBoxSizeMode.StretchImage
             };
             var region = new GraphicsPath();
@@ -216,7 +221,7 @@ namespace ClientForm
                 Text = GetInitials(message.SenderName),
                 TextAlign = ContentAlignment.MiddleCenter,
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(30, 41, 59),
+                ForeColor = Color.White,
                 BackColor = Color.Transparent
             };
             avatar.Controls.Add(initials);
@@ -417,6 +422,13 @@ namespace ClientForm
                 MessageBox.Show("Không thể tải tệp.\n" + ex.Message, "Lỗi tải tệp",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private static Color MauAvatar(string id)
+        {
+            int sum = 0;
+            foreach (char c in id) sum += c;
+            return MauAvatarList[sum % MauAvatarList.Length];
         }
     }
 }

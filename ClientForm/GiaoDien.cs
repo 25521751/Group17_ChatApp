@@ -474,7 +474,7 @@ namespace ClientForm
                 var user = profile.User;
 
                 ln_DisplayUsername.Text = user.DisplayName;
-                lb_Username.Text = user.Username;
+                lb_Username.Text = "@" + user.Username;
                 ln_UserEmail.Text = profile.Email;
                 txt_Info.Text = string.IsNullOrWhiteSpace(user.Bio)
                     ? "Chưa có thông tin giới thiệu."
@@ -484,6 +484,7 @@ namespace ClientForm
                 // Căn giữa lại 2 label sau khi đã load xong dữ liệu, vì AutoSize = true sẽ làm lệch khi độ dài tên thay đổi
                 ln_DisplayUsername.Left = (pnl_TaiKhoan.Width - ln_DisplayUsername.Width) / 2;
                 lb_Username.Left = (pnl_TaiKhoan.Width - lb_Username.Width) / 2;
+                ln_UserEmail.Left = (pnl_TaiKhoan.Width - ln_UserEmail.Width) / 2;
                 Avatar.Left = (pnl_TaiKhoan.Width - Avatar.Width) / 2;
 
                 txt_EditDisplayUser.Text = user.DisplayName;

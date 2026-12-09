@@ -199,7 +199,7 @@ namespace ClientForm
                 Cursor = Cursors.Hand
             };
 
-            var avatar = TaoAvatarTron(VietTat(room.RoomName), MauAvatar(room.RoomId), 44);
+            var avatar = TaoAvatarTron(VietTat(room.RoomName), MauAvatar(room.RoomName), 44);
             avatar.Location = new Point(10, 10); 
             item.Controls.Add(avatar);
 
@@ -332,7 +332,7 @@ namespace ClientForm
             var cached = rooms.FirstOrDefault(r => r.RoomId == roomId);
             lb_TenUser.Text = cached?.RoomName ?? "Đang tải...";
             lb_TrangThaiOnline.Text = "";
-            DatAvatarTieuDe(cached?.RoomName ?? "", roomId, null);
+            DatAvatarTieuDe(cached?.RoomName ?? "", null);
             XoaKhungChatRieng();
             privateChat.ShowNotice("Đang tải tin nhắn...");
             DatTrangThaiONhap(false);
@@ -396,14 +396,14 @@ namespace ClientForm
                     !string.Equals(m.Username, ApiClientManager.Api.Username, StringComparison.OrdinalIgnoreCase));
                 lb_TenUser.Text = other?.DisplayName ?? room.RoomName;
                 HienThiOnline(other?.IsOnline == true);
-                DatAvatarTieuDe(lb_TenUser.Text, room.RoomId, other?.AvatarPath);
+                DatAvatarTieuDe(lb_TenUser.Text, other?.AvatarPath);
             }
             else
             {
                 lb_TenUser.Text = room.RoomName;
                 lb_TrangThaiOnline.ForeColor = AppColors.TextSecondary;
                 lb_TrangThaiOnline.Text = room.Members.Count + " thành viên";
-                DatAvatarTieuDe(room.RoomName, room.RoomId, room.AvatarPath);
+                DatAvatarTieuDe(room.RoomName, room.AvatarPath);
             }
         }
 
@@ -422,9 +422,9 @@ namespace ClientForm
                 HienThiOnline(room.OtherIsOnline.Value);
         }
 
-        private void DatAvatarTieuDe(string name, string roomId, string? avatarPath)
+        private void DatAvatarTieuDe(string name, string? avatarPath)
         {
-            pic_Avatar.BackColor = MauAvatar(roomId);
+            pic_Avatar.BackColor = MauAvatar(name);
             pic_Avatar.Image = null;
             headerAvatarImage?.Dispose();
             headerAvatarImage = null;
@@ -446,6 +446,7 @@ namespace ClientForm
                 }
                 headerAvatarImage = image;
                 pic_Avatar.Image = image;
+                pic_Avatar.SizeMode = PictureBoxSizeMode.StretchImage;
                 headerAvatarInitials.Visible = false;
             }
             catch
