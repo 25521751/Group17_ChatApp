@@ -46,7 +46,7 @@ namespace ClientForm
 
         // Lần cuối mình đã xem mỗi phòng (theo LastMessageAt) - dùng để in đậm phòng có tin chưa đọc.
         private readonly Dictionary<string, DateTime?> lastSeenByRoom = new(StringComparer.OrdinalIgnoreCase);
-
+        private readonly Dictionary<string, Image> AvatarRoom = new();
         private List<RoomDto> rooms = new();
         private string? currentPrivateRoomId;     // RoomId của phòng đang mở trong khung chat riêng; nếu null nghĩa là đang mở Nhóm chat tổng.
         private int roomOpenVersion;              // tăng mỗi lần đổi phòng, để bỏ kết quả của phòng cũ trả về muộn
@@ -200,9 +200,10 @@ namespace ClientForm
             };
 
             var avatar = TaoAvatarTron(VietTat(room.RoomName), MauAvatar(room.RoomName), 44);
-            avatar.Location = new Point(10, 10); 
+            avatar.Location = new Point(10, 10);
             item.Controls.Add(avatar);
-
+            if (!string.IsNullOrWhiteSpace(room.AvatarPath))
+                _ = LoadAvatarAsync(avatar, item, avatar.Controls.OfType<Label>().FirstOrDefault(), room.AvatarPath, AvatarRoom);
             if (room.RoomType == "Private" && room.OtherIsOnline == true)
             {
                 var dot = new Panel { Size = new Size(12, 12), Location = new Point(43, 42), BackColor = AppColors.Online };

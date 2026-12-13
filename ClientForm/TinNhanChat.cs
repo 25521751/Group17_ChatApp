@@ -1,8 +1,11 @@
 ﻿using ChatappZalu;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.Metrics;
 using System.Drawing.Drawing2D;
 using System.Text;
+//using static System.Windows.Forms.VisualStyles.VisualStyleElement;
+
 
 namespace ClientForm
 {
@@ -14,11 +17,13 @@ namespace ClientForm
         public bool IsMine { get; }
         public Panel Bubble { get; }
         public PictureBox Avatar { get; }
-        public MessageRowLayout(bool ismine, Panel bubble, PictureBox avatar)
+        public Button Delete { get; }
+        public MessageRowLayout(bool ismine, Panel bubble, PictureBox avatar, Button delete)
         {
             IsMine = ismine;
             Bubble = bubble;
             Avatar = avatar;
+            Delete = delete;
         }
     }
 
@@ -34,6 +39,7 @@ namespace ClientForm
             Color.FromArgb(147, 51, 234), Color.FromArgb(219, 39, 119), Color.FromArgb(71, 85, 105)
         };
         private const int AvatarSize = 42;
+        private const int DeleteSize = 30;
         private const int Gap = 8;
 
         //Khung sẽ chứa tin nhắn. Đây là chỗ khiến class dùng lại được: mỗi đối tượng được truyền một flow khác nhau.
@@ -94,7 +100,7 @@ namespace ClientForm
 
             //Tính kích thước và phân loại
             int rowWidth = GetRowWidth(); //Chiều rộng một dòng.
-            int maxBubbleWidth = Math.Max(160, Math.Min(440, rowWidth - AvatarSize - Gap - 20)); //Kích thước bong bóng chat tối đa
+            int maxBubbleWidth = Math.Max(160, Math.Min(440, rowWidth - AvatarSize - DeleteSize - 2*Gap - 20)); //Kích thước bong bóng chat tối đa
             //Kiểm tra tin nhắn người gửi là mình hay không 
             bool isMine = string.Equals(message.Sender, ApiClientManager.Api.Username, StringComparison.OrdinalIgnoreCase);
 
@@ -157,6 +163,7 @@ namespace ClientForm
             };
             bubble.Controls.Add(new Label //Thêm header chứa thông tin người gửi và giờ vào trong bong bóng
             {
+                Name="header",
                 AutoSize = false,
                 Text = headerText,
                 TextAlign = isMine ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft,
@@ -181,6 +188,7 @@ namespace ClientForm
             {
                 bubble.Controls.Add(new Label
                 {
+                    Name="content",
                     AutoSize = false,
                     Text = bodyText,
                     Font = new Font("Segoe UI", 10F),
@@ -195,6 +203,7 @@ namespace ClientForm
             {
                 bubble.Controls.Add(new Label
                 {
+                    Name = "content",
                     AutoSize = false,
                     Text = bodyText,
                     Font = new Font("Segoe UI", 10F),
@@ -225,11 +234,31 @@ namespace ClientForm
                 BackColor = Color.Transparent
             };
             avatar.Controls.Add(initials);
-
+            var delete = new Button
+            {
+                Size = new Size(DeleteSize, DeleteSize),
+                Location = new Point(DeleteX(isMine, bubble.Left, bubbleWidth, DeleteSize), bubble.Bottom - DeleteSize),
+                Text = "🗑️",
+                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+                ForeColor = AppColors.TextSecondary,
+                BackColor = AppColors.Surface,
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                TabStop = false,
+                UseMnemonic = false,
+                Visible = !message.IsDeleted && isMine
+            };
+            delete.FlatAppearance.BorderSize = 0;
+            delete.FlatAppearance.MouseOverBackColor = AppColors.Border;
+            delete.FlatAppearance.MouseDownBackColor = AppColors.Selected;
+            var deleteRegion = new GraphicsPath();
+            deleteRegion.AddEllipse(0, 0, DeleteSize, DeleteSize);
+            delete.Region = new Region(deleteRegion);
             //Gộp bong bóng chat và avatar vào lại với nhau 
             row.Controls.Add(bubble);
             row.Controls.Add(avatar);
-            row.Tag = new MessageRowLayout(isMine, bubble, avatar); //Cất thông tin vào Tag để Relayout() lấy lại khi căn vị trí.
+            row.Controls.Add(delete);
+            row.Tag = new MessageRowLayout(isMine, bubble, avatar, delete); //Cất thông tin vào Tag để Relayout() lấy lại khi căn vị trí.
 
             ////Thêm dòng tin nhắn vào khung chat (flow)
             flow.Controls.Add(row);
@@ -249,6 +278,81 @@ namespace ClientForm
                 using var profileForm = new Profile(message.Sender, avatar.Image);
                 profileForm.ShowDialog();
             };
+            delete.Click += async (s, e) =>
+            {
+                delete.Enabled = false;
+                try
+                {
+                    await ApiClientManager.Api.DeleteMessageAsync(message.MessageId);
+                    XoaTinNhan(row, bubble, delete);
+                }
+                catch (ApiException ex)
+                {
+                    string apimessage = ex.Code switch
+                    {
+                        "NOT_OWNER" => "Chỉ xoá được tin nhắn của mình.",
+                        "MESSAGE_NOT_FOUND" => "Không tìm thấy tin nhắn.",
+                        _ => ex.StatusCode == 401 ? "Không thể xáo tin do mất kết nối, vui lòng kết nối lại." : "Không thể xóa tin nhắn qua Webservice."
+                    };
+                    MessageBox.Show(apimessage, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Xóa tin nhắn thất bại.\n" + ex.Message, "Lỗi kết nối", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                finally
+                {
+                    delete.Enabled = true;
+                }
+            };
+        }
+
+        private void XoaTinNhan(Panel row, Panel bubble, Button delete)
+        {
+            delete.Visible = false;
+
+            Label? header = null;
+            for (int i = bubble.Controls.Count - 1; i >= 0; i--)
+            {
+                Control ctrl = bubble.Controls[i];
+                if (ctrl.Name == "header" && ctrl is Label h)
+                {
+                    header = h;
+                    continue;
+                }
+                bubble.Controls.RemoveAt(i);
+                ctrl.Dispose();
+            }
+
+            const string deletedText = "Tin nhắn đã bị xóa";
+            int rowWidth = GetRowWidth();
+            int maxBubbleWidth = Math.Max(160, Math.Min(440, rowWidth - AvatarSize - DeleteSize - 2 * Gap - 20));
+            const TextFormatFlags wrapFlags = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl;
+
+            using var bodyFont = new Font("Segoe UI", 10F, FontStyle.Italic);
+            Size measureBody = TextRenderer.MeasureText(deletedText, bodyFont, new Size(maxBubbleWidth - 24, int.MaxValue), wrapFlags);
+            int headerWidth = header != null ? TextRenderer.MeasureText(header.Text, header.Font).Width : 0;
+
+            int bubbleWidth = Math.Min(maxBubbleWidth, Math.Max(180, Math.Max(measureBody.Width, headerWidth) + 20));
+            int bodyWidth = bubbleWidth - 20;
+            int contentHeight = Math.Max(20, TextRenderer.MeasureText(deletedText, bodyFont, new Size(bodyWidth, int.MaxValue), wrapFlags).Height + 2);
+
+            if (header != null)
+                header.Width = bodyWidth;
+
+            bubble.Controls.Add(new Label
+            {
+                AutoSize = false,
+                Text = deletedText,
+                Font = new Font("Segoe UI", 10F),
+                ForeColor = AppColors.TextPrimary,
+                Location = new Point(10, 30),
+                Size = new Size(bodyWidth, contentHeight)
+            });
+
+            bubble.Size = new Size(bubbleWidth, 30 + contentHeight + 18);
+            row.Height = bubble.Height + 8;
+            Relayout();
         }
 
         ////Căn lại các dòng tin khi khung chat đổi kích thước
@@ -263,9 +367,14 @@ namespace ClientForm
                 row.Width = rowWidth;
                 layout.Bubble.Location = new Point(
                     BubbleX(layout.IsMine, rowWidth, layout.Bubble.Width, layout.Avatar.Width), 4);
+
                 layout.Avatar.Location = new Point(
                     layout.IsMine ? rowWidth - layout.Avatar.Width - 8 : 8,
                     (row.Height - layout.Avatar.Height) / 2);
+
+                layout.Delete.Location = new Point(
+                    DeleteX(layout.IsMine, layout.Bubble.Left, layout.Bubble.Width, layout.Delete.Width),
+                    layout.Bubble.Bottom - layout.Delete.Height);
             }
         }
 
@@ -330,6 +439,9 @@ namespace ClientForm
         //Xác định vị trí bong bóng chat 
         private static int BubbleX(bool isMine, int rowWidth, int bubbleWidth, int avatarWidth) =>
             isMine ? rowWidth - bubbleWidth - avatarWidth - Gap - 8 : avatarWidth + Gap + 8;
+        //Xác định vị trí nút thao tác/xóa nằm bên cạnh bong bóng, phía đối diện avatar
+        private static int DeleteX(bool isMine, int bubbleX, int bubbleWidth, int deleteWidth) =>
+            isMine ? bubbleX - Gap - deleteWidth : bubbleX + bubbleWidth + Gap;
         //Xác định file ảnh hay không   
         private static bool IsImageFile(string? fileName)
         {

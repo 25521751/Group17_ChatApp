@@ -373,7 +373,7 @@ namespace ClientForm
                 x -= 8;
             }
             if (!string.IsNullOrWhiteSpace(user.AvatarPath))
-                _ = LoadAvatarAsync(avatar, row, avatar.Controls.OfType<Label>().FirstOrDefault(), user.AvatarPath); // tải avatar từ server nếu có
+                _ = LoadAvatarAsync(avatar, row, avatar.Controls.OfType<Label>().FirstOrDefault(), user.AvatarPath, avatarCache); // tải avatar từ server nếu có
             avatar.Click += (s, e) =>
             {
                 using var profileForm = new Profile(user.Username, avatar.Image);
@@ -387,12 +387,12 @@ namespace ClientForm
             };
             return row;
         }
-        private async Task LoadAvatarAsync(PictureBox picture, Panel flow, Label? initials, string path)
+        private async Task LoadAvatarAsync(PictureBox picture, Panel flow, Label? initials, string path, Dictionary<string, Image?> avatar)
         {
             if (initials != null) initials.Visible = false;
             try
             {
-                if (!avatarCache.TryGetValue(path, out Image? image))
+                if (!avatar.TryGetValue(path, out Image? image))
                 {
                     image = await ApiClientManager.Api.DownloadImageAsync(path);
                     if(image == null) return;
@@ -401,7 +401,7 @@ namespace ClientForm
                         image.Dispose();
                         return;
                     }
-                    avatarCache[path] = image;
+                    avatar[path] = image;
                 }
 
                 if (!flow.IsDisposed && !picture.IsDisposed)
