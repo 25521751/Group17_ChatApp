@@ -24,7 +24,7 @@ namespace ClientForm
         private static readonly Font FontNut = new("Segoe UI", 9.5F, FontStyle.Bold);
 
         private List<UserDto> friends = new();
-        private readonly Dictionary<string, Image> avatarCache = new(); // cache avatar của bạn bè và người dùng đã tìm kiếm, key = avatarpath
+        private readonly Dictionary<string, Image?> avatarCache = new(); // cache avatar của bạn bè và người dùng đã tìm kiếm, key = avatarpath
         private bool showingSearchResults;
         private bool loadingFriends;
 

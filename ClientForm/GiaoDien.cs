@@ -897,5 +897,10 @@ namespace ClientForm
                     MessageBoxIcon.Error);
             }
         }
+
+        private async void btn_TaoNhom_Click(object sender, EventArgs e)
+        {
+            await MoFormTaoNhomAsync();
+        }
     }
 }
