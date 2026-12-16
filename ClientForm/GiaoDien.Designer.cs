@@ -59,6 +59,7 @@
             pnl_List = new Panel();
             flp_DanhSachChat = new FlowLayoutPanel();
             pnl_TimKiem = new Panel();
+            btn_TaoNhom = new Button();
             btn_Nhom = new Button();
             txt_TimKiem = new TextBox();
             pnl_TieuDe = new Panel();
@@ -487,6 +488,7 @@
             // 
             // pnl_TimKiem
             // 
+            pnl_TimKiem.Controls.Add(btn_TaoNhom);
             pnl_TimKiem.Controls.Add(btn_Nhom);
             pnl_TimKiem.Controls.Add(txt_TimKiem);
             pnl_TimKiem.Dock = DockStyle.Top;
@@ -495,6 +497,22 @@
             pnl_TimKiem.Name = "pnl_TimKiem";
             pnl_TimKiem.Size = new Size(298, 83);
             pnl_TimKiem.TabIndex = 1;
+            // 
+            // btn_TaoNhom
+            // 
+            btn_TaoNhom.Anchor = AnchorStyles.Right;
+            btn_TaoNhom.BackColor = Color.FromArgb(37, 99, 235);
+            btn_TaoNhom.FlatAppearance.BorderSize = 0;
+            btn_TaoNhom.FlatStyle = FlatStyle.Flat;
+            btn_TaoNhom.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            btn_TaoNhom.ForeColor = Color.White;
+            btn_TaoNhom.Location = new Point(181, 39);
+            btn_TaoNhom.Name = "btn_TaoNhom";
+            btn_TaoNhom.Size = new Size(105, 39);
+            btn_TaoNhom.TabIndex = 2;
+            btn_TaoNhom.Text = "Tạo Nhóm";
+            btn_TaoNhom.UseVisualStyleBackColor = false;
+            btn_TaoNhom.Click += btn_TaoNhom_Click;
             // 
             // btn_Nhom
             // 
@@ -1106,8 +1124,8 @@
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1048, 607);
-            Controls.Add(pnl_Setting);
             Controls.Add(pnl_Chat);
+            Controls.Add(pnl_Setting);
             Controls.Add(pnl_Friend);
             Controls.Add(pnl_Menu);
             Name = "GiaoDien";
@@ -1237,5 +1255,6 @@
         private System.Windows.Forms.Timer globalChatTimer;
         private TextBox txt_XacNhanMatKhauDoiEmail;
         private Label lb_XacNhanMatKhauDoiEmail;
+        private Button btn_TaoNhom;
     }
 }

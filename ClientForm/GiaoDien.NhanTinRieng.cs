@@ -389,6 +389,25 @@ namespace ClientForm
             }
         }
 
+        /// <summary>
+        /// Mở form TaoNhom. Gọi từ sự kiện Click của nút "Tạo nhóm":
+        ///     private async void btn_TaoNhom_Click(object sender, EventArgs e) => await MoFormTaoNhomAsync();
+        /// Tạo xong: làm mới danh sách trò chuyện và mở luôn nhóm vừa tạo.
+        /// </summary>
+        private async Task MoFormTaoNhomAsync()
+        {
+            string username = ApiClientManager.Api.Username ?? "";
+            using var form = new TaoNhom(username, friends.ToList(), avatarCache);
+            if (form.ShowDialog(this) != DialogResult.OK || form.CreatedRoom == null)
+                return;
+
+            ChonNutMenu(btn_Chat);
+            ChuyenPanelMenu(pnl_Chat);
+            await TaiDanhSachTroChuyenAsync(showError: false);
+            roomListTimer.Start();
+            await MoChatRiengAsync(form.CreatedRoom.RoomId);
+        }
+
         private void HienThiTieuDePhong(RoomDetailDto room)
         {
             if (room.RoomType == "Private") // Hiển thị tên người kia và chấm Online, còn nhóm thì chỉ hiện tên nhóm và số thành viên
