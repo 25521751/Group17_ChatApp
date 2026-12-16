@@ -33,6 +33,7 @@ namespace ClientForm
     /// nên trạng thái (tin đã vẽ, id tin cuối) không bị lẫn vào nhau.
     internal sealed class TinNhanChat : IDisposable
     {
+        private static readonly Font SystemNoticeFont = new("Segoe UI", 9.5F);
         private static readonly Color[] MauAvatarList =
         {
             Color.FromArgb(37, 99, 235), Color.FromArgb(13, 148, 136), Color.FromArgb(234, 88, 12),
@@ -92,6 +93,30 @@ namespace ClientForm
             //Cập nhật id lớn nhất để lần polling sau chỉ lấy tin mới hơn.
             if (message.MessageId > LastMessageId)
                 LastMessageId = message.MessageId;
+
+            const string systemPrefix = "SYSTEM_NOTICE|";
+            const string previousSystemPrefix = "\u001FSYS:";
+            if (!message.IsDeleted && message.Content != null &&
+                (message.Content.StartsWith(systemPrefix, StringComparison.Ordinal) || message.Content.StartsWith(previousSystemPrefix, StringComparison.Ordinal)))
+            {
+                string prefix = message.Content.StartsWith(systemPrefix, StringComparison.Ordinal) ? systemPrefix : previousSystemPrefix;
+                string text = message.Content[prefix.Length..];
+                int width = Math.Max(200, GetRowWidth() - 24);
+                var measured = TextRenderer.MeasureText(text, SystemNoticeFont, new Size(width - 20, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+                var notice = new Panel
+                {
+                    Width = width, Height = measured.Height + 16, Margin = new Padding(8, 5, 8, 5),
+                    BackColor = Color.Transparent
+                };
+                notice.Controls.Add(new Label
+                {
+                    Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+                    Font = SystemNoticeFont, ForeColor = AppColors.TextSecondary, BackColor = Color.Transparent,
+                    Padding = new Padding(8, 4, 8, 4)
+                });
+                flow.Controls.Add(notice);
+                return;
+            }
 
             //Nếu khung đang chỉ có đúng một Label, tức dòng thông báo, thì xóa nó trước khi thêm tin thật.
             //Mỗi tin là một Panel nên chỉ có thông báo mới là Label.

@@ -57,6 +57,14 @@ namespace ClientForm
         private string renderedRoomListKey = "";
         private Label headerAvatarInitials = null!;
         private Image? headerAvatarImage;
+        private RoomDetailDto? currentRoomDetail;
+        private ContextMenuStrip? groupMenu;
+        private readonly Button btn_MenuNhom = new()
+        {
+            Text = "⋯", Font = new Font("Segoe UI", 18F), FlatStyle = FlatStyle.Flat,
+            Size = new Size(42, 42), Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            Location = new Point(565, 10), Visible = false, TabStop = false
+        };
 
         /// <summary>Gọi trong constructor GiaoDien, sau InitializeComponent().</summary>
         private void KhoiTaoNhanTinRieng()
@@ -73,6 +81,10 @@ namespace ClientForm
             flp_DanhSachChat.SizeChanged += (s, e) => VeDanhSachTroChuyen(force: true);
 
             btn_GoiThoai.Visible = false;   // chưa có chức năng gọi thoại
+            btn_MenuNhom.FlatAppearance.BorderSize = 0;
+            btn_MenuNhom.Click += (_, _) => MoMenuNhom();
+            pnl_ChatHeaderUser.Controls.Add(btn_MenuNhom);
+            btn_MenuNhom.BringToFront();
 
             // Ảnh đại diện tròn ở đầu khung chat riêng; chưa có ảnh thì hiện chữ cái viết tắt.
             BoTron(pic_Avatar);
@@ -98,6 +110,7 @@ namespace ClientForm
             privateChatTimer.Dispose();
             privateChat.Dispose();
             headerAvatarImage?.Dispose();
+            groupMenu?.Dispose();
         }
 
         // ================================================================ DANH SÁCH TRÒ CHUYỆN
@@ -303,6 +316,8 @@ namespace ClientForm
             roomOpenVersion++;
             privateChatTimer.Stop();
             currentPrivateRoomId = null;
+            currentRoomDetail = null;
+            btn_MenuNhom.Visible = false;
 
             pnl_HoiThoaiCaNhan.Visible = false;
             pnl_HoiThoaiNhom.Visible = true;
@@ -323,6 +338,8 @@ namespace ClientForm
             globalChatTimer.Stop();
             privateChatTimer.Stop();
             currentPrivateRoomId = roomId;
+            currentRoomDetail = null;
+            btn_MenuNhom.Visible = false;
 
             pnl_HoiThoaiNhom.Visible = false;
             pnl_HoiThoaiCaNhan.Visible = true;
@@ -349,6 +366,9 @@ namespace ClientForm
                     privateMemberAvatarPaths[member.Username] = member.AvatarPath; // để hiển thị avatar trong khung chat riêng
 
                 HienThiTieuDePhong(room); // tên, chấm Online, avatar
+                currentRoomDetail = room;
+                btn_MenuNhom.Visible = room.RoomType == "Group";
+                btn_MenuNhom.Enabled = btn_MenuNhom.Visible;
                 XoaKhungChatRieng(); // xoá tin cũ (Dispose control cũ) trước khi thêm tin mới
                 foreach (var message in messages)
                     privateChat.AddMessage(message);
@@ -426,6 +446,139 @@ namespace ClientForm
                 DatAvatarTieuDe(room.RoomName, room.AvatarPath);
             }
         }
+
+        private void MoMenuNhom()
+        {
+            var room = currentRoomDetail;
+            if (room?.RoomType != "Group") return;
+            // Giữ menu sống theo Form. Dispose ngay trong sự kiện Closed có thể đụng
+            // vào luồng đóng menu nội bộ của WinForms và làm lỗi giao diện.
+            groupMenu ??= new ContextMenuStrip();
+            var menu = groupMenu;
+            menu.Items.Clear();
+            var customize = new ToolStripMenuItem("Tùy chỉnh nhóm");
+            var members = new ToolStripMenuItem("Quản lý thành viên");
+            var rename = new ToolStripMenuItem("Đổi tên nhóm", null, async (_, _) => await DoiTenNhomAsync());
+            var avatar = new ToolStripMenuItem("Đổi hình nhóm", null, async (_, _) => await DoiAnhNhomAsync());
+            var add = new ToolStripMenuItem("Thêm thành viên", null, async (_, _) => await ThemThanhVienAsync());
+            var remove = new ToolStripMenuItem("Xóa thành viên", null, async (_, _) => await XoaThanhVienAsync());
+            customize.DropDownItems.Add(avatar);
+            customize.DropDownItems.Add(rename);
+            members.DropDownItems.Add(add);
+            members.DropDownItems.Add(remove);
+            if (!room.IAmAdmin) { customize.Enabled = false; members.Enabled = false; }
+            menu.Items.Add(customize);
+            menu.Items.Add(members);
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(new ToolStripMenuItem("Rời nhóm", null, async (_, _) => await RoiHoacXoaNhomAsync(false)));
+            if (room.IAmAdmin)
+                menu.Items.Add(new ToolStripMenuItem("Xóa nhóm", null, async (_, _) => await RoiHoacXoaNhomAsync(true)));
+            menu.Show(btn_MenuNhom, new Point(0, btn_MenuNhom.Height));
+        }
+
+        private async Task DoiTenNhomAsync()
+        {
+            if (currentRoomDetail == null) return;
+            string? name = NhapNoiDung("Đổi tên nhóm", "Tên nhóm mới:", currentRoomDetail.RoomName);
+            if (name == null) return;
+            await CapNhatNhomAsync(() => ApiClientManager.Api.RenameGroupAsync(currentRoomDetail.RoomId, name));
+        }
+
+        private async Task DoiAnhNhomAsync()
+        {
+            if (currentRoomDetail == null) return;
+            using var dialog = new OpenFileDialog { Title = "Chọn hình nhóm", Filter = "Ảnh (*.jpg;*.jpeg;*.png;*.gif)|*.jpg;*.jpeg;*.png;*.gif" };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            await CapNhatNhomAsync(() => ApiClientManager.Api.UploadRoomAvatarAsync(currentRoomDetail.RoomId, dialog.FileName));
+        }
+
+        private async Task ThemThanhVienAsync()
+        {
+            if (currentRoomDetail == null) return;
+            try
+            {
+                var friends = await ApiClientManager.Api.GetFriendsAsync();
+                var candidates = friends.Where(f => !currentRoomDetail.Members.Any(m => m.Username.Equals(f.Username, StringComparison.OrdinalIgnoreCase))).ToList();
+                string? username = ChonNguoiDung("Thêm thành viên", candidates.Select(f => (f.Username, f.DisplayName)).ToList());
+                if (username != null) await CapNhatNhomAsync(() => ApiClientManager.Api.AddMemberAsync(currentRoomDetail.RoomId, username));
+            }
+            catch (Exception ex) { BaoLoiNhom(ex); }
+        }
+
+        private async Task XoaThanhVienAsync()
+        {
+            if (currentRoomDetail == null) return;
+            var candidates = currentRoomDetail.Members.Where(m => !m.Username.Equals(ApiClientManager.Api.Username, StringComparison.OrdinalIgnoreCase))
+                .Select(m => (m.Username, m.DisplayName)).ToList();
+            string? username = ChonNguoiDung("Xóa thành viên", candidates);
+            if (username == null) return;
+            if (MessageBox.Show($"Xóa {username} khỏi nhóm?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            await CapNhatNhomAsync(() => ApiClientManager.Api.RemoveMemberAsync(currentRoomDetail.RoomId, username));
+        }
+
+        private async Task CapNhatNhomAsync(Func<Task<RoomDetailDto>> action)
+        {
+            try
+            {
+                var room = await action();
+                if (currentPrivateRoomId != room.RoomId) return;
+                currentRoomDetail = room;
+                HienThiTieuDePhong(room);
+                // Hiện ngay sự kiện vừa thực hiện; những người đang mở nhóm vẫn nhận qua polling.
+                var newMessages = await ApiClientManager.Api.GetNewMessagesAsync(room.RoomId, privateChat.LastMessageId);
+                foreach (var message in newMessages)
+                    privateChat.AddMessage(message);
+                await TaiDanhSachTroChuyenAsync(false);
+            }
+            catch (Exception ex) { BaoLoiNhom(ex); }
+        }
+
+        private async Task RoiHoacXoaNhomAsync(bool delete)
+        {
+            var room = currentRoomDetail;
+            if (room == null) return;
+            string action = delete ? "xóa vĩnh viễn nhóm và toàn bộ tin nhắn" : "rời khỏi nhóm";
+            if (MessageBox.Show($"Bạn có chắc muốn {action} ‘{room.RoomName}’?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            try
+            {
+                if (delete) await ApiClientManager.Api.DeleteGroupAsync(room.RoomId);
+                else await ApiClientManager.Api.LeaveGroupAsync(room.RoomId);
+                privateChatTimer.Stop();
+                currentPrivateRoomId = null;
+                currentRoomDetail = null;
+                btn_MenuNhom.Visible = false;
+                await TaiDanhSachTroChuyenAsync(false);
+                await MoChatTongAsync();
+            }
+            catch (Exception ex) { BaoLoiNhom(ex); }
+        }
+
+        private void BaoLoiNhom(Exception ex) => MessageBox.Show(ThongBaoLoi(ex), "Thao tác nhóm thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+        private static string? NhapNoiDung(string title, string prompt, string initial)
+        {
+            using var form = new Form { Text = title, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(340, 115), MinimizeBox = false, MaximizeBox = false };
+            var label = new Label { Text = prompt, AutoSize = true, Location = new Point(12, 12) };
+            var box = new TextBox { Text = initial, Location = new Point(12, 38), Width = 315, MaxLength = 100 };
+            var ok = new Button { Text = "Lưu", DialogResult = DialogResult.OK, Location = new Point(170, 75), Width = 75 };
+            var cancel = new Button { Text = "Hủy", DialogResult = DialogResult.Cancel, Location = new Point(252, 75), Width = 75 };
+            form.Controls.AddRange(new Control[] { label, box, ok, cancel }); form.AcceptButton = ok; form.CancelButton = cancel;
+            return form.ShowDialog() == DialogResult.OK && box.Text.Trim().Length > 0 ? box.Text.Trim() : null;
+        }
+
+        private string? ChonNguoiDung(string title, List<(string Username, string DisplayName)> users)
+        {
+            if (users.Count == 0) { MessageBox.Show("Không có thành viên phù hợp.", title); return null; }
+            using var form = new Form { Text = title, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(340, 330), MinimizeBox = false, MaximizeBox = false };
+            var list = new ListBox { Location = new Point(12, 12), Size = new Size(315, 260), DisplayMember = "Display" };
+            foreach (var user in users) list.Items.Add(new UserChoice(user.Username, $"{user.DisplayName} (@{user.Username})"));
+            var ok = new Button { Text = "Chọn", DialogResult = DialogResult.OK, Location = new Point(170, 285), Width = 75 };
+            var cancel = new Button { Text = "Hủy", DialogResult = DialogResult.Cancel, Location = new Point(252, 285), Width = 75 };
+            form.Controls.AddRange(new Control[] { list, ok, cancel }); form.AcceptButton = ok; form.CancelButton = cancel;
+            return form.ShowDialog(this) == DialogResult.OK && list.SelectedItem is UserChoice choice ? choice.Username : null;
+        }
+
+        private sealed record UserChoice(string Username, string Display) { public override string ToString() => Display; }
 
         private void HienThiOnline(bool online)
         {
