@@ -5,11 +5,26 @@ namespace WebService.Data;
 /// <summary>
 /// Lần chạy đầu: tạo 3 tài khoản mẫu alice / bob / carol (mật khẩu 12345678),
 /// cho vào phòng GLOBAL, kết bạn với nhau và tạo sẵn một nhóm chat.
-/// Tắt bằng "SeedDemoData": false trong appsettings.json.
+/// Chỉ tạo khi chạy ở môi trường Development; tắt hẳn bằng "SeedDemoData": false trong appsettings.json.
 /// </summary>
 public static class DemoData
 {
-    public static void Seed(Db db, IConfiguration config, ILogger logger)
+    private const string DemoPassword = "12345678";
+
+    /// <summary>Database cũ có thể vẫn còn tài khoản mẫu với mật khẩu ai cũng biết: nhắc mỗi lần khởi động.</summary>
+    private static void WarnAboutDemoAccounts(Db db, ILogger logger)
+    {
+        var weak = db.Query(
+                "SELECT Username, PasswordSalt, PasswordHash FROM Users WHERE Username IN ('alice', 'bob', 'carol')", null,
+                r => new { Username = r.Str("Username"), Salt = (byte[])r["PasswordSalt"], Hash = (byte[])r["PasswordHash"] })
+            .Where(u => PasswordHasher.Verify(DemoPassword, u.Salt, u.Hash))
+            .Select(u => u.Username).ToList();
+        if (weak.Count > 0)
+            logger.LogWarning("Tài khoản mẫu {Users} vẫn dùng mật khẩu mặc định. Đổi mật khẩu trước khi mở server ra Internet.",
+                string.Join(", ", weak));
+    }
+
+    public static void Seed(Db db, IConfiguration config, IHostEnvironment env, ILogger logger)
     {
         // Câu lệnh đầu tiên cũng là bước kiểm tra kết nối SQL Server
         var userCount = Convert.ToInt32(db.Scalar("SELECT COUNT(*) FROM Users"));
@@ -18,12 +33,14 @@ public static class DemoData
         if (!db.Exists("SELECT COUNT(*) FROM ChatRooms WHERE RoomId = 'GLOBAL'"))
             db.Execute("INSERT INTO ChatRooms (RoomId, RoomName, RoomType) VALUES ('GLOBAL', N'Nhóm chat tổng', 'Global')");
 
-        if (!config.GetValue("SeedDemoData", true) || userCount > 0) return;
+        WarnAboutDemoAccounts(db, logger);
+
+        if (!env.IsDevelopment() || !config.GetValue("SeedDemoData", false) || userCount > 0) return;
 
         var users = new[] { ("alice", "Alice Nguyễn"), ("bob", "Bob Trần"), ("carol", "Carol Lê") };
         foreach (var (username, displayName) in users)
         {
-            var (salt, hash) = PasswordHasher.Hash("12345678");
+            var (salt, hash) = PasswordHasher.Hash(DemoPassword);
             db.Execute(
                 "INSERT INTO Users (Username, Email, DisplayName, PasswordSalt, PasswordHash) VALUES (@username, @email, @displayName, @salt, @hash)",
                 new { username, email = username + "@demo.local", displayName, salt, hash });
