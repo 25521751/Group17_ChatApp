@@ -29,6 +29,7 @@ Group17_ChatApp/
 ├── Server/                       (giữ nguyên)
 ├── Database/
 │   ├── ZaluChat.sql              ← MỚI: tạo database + 6 bảng
+│   ├── CapNhat_ResetOtp.sql      ← cập nhật database cũ, không mất dữ liệu
 │   └── ZaluChat_AppUser.sql      ← login zalu_app quyền tối thiểu cho WebService
 ├── WebService/                   ← MỚI: project ASP.NET Core Web API
 ├── Postman/
@@ -39,6 +40,7 @@ Group17_ChatApp/
 ## Chạy thử
 
 1. **Tạo database:** mở `Database/ZaluChat.sql` trong SSMS rồi nhấn **Execute (F5)**.
+   **Đã có database từ bản cũ?** Đừng chạy lại file này (sẽ xoá hết dữ liệu), hãy chạy `Database/CapNhat_ResetOtp.sql`.
 2. **Tạo tài khoản SQL quyền tối thiểu:** mở `Database/ZaluChat_AppUser.sql`, đổi `@AppPassword`, rồi Execute (F5) bằng tài khoản quản trị.
    Script tạo login `zalu_app` chỉ có quyền SELECT/INSERT/UPDATE/DELETE đúng những bảng, cột mà API dùng
    (không DDL, không xoá Users/Messages, không phải sysadmin). WebService **không** dùng `sa` hay đăng nhập Windows nữa.
@@ -61,6 +63,22 @@ Group17_ChatApp/
 5. **Thử bằng Postman:** Import `Postman/ZaluChat.postman_collection.json` → gửi **1. Tài khoản → Đăng nhập (alice)** trước. Token tự lưu vào biến `{{token}}`, các yêu cầu khác dùng được ngay.
 
 Máy khác trong LAN gọi API qua `http://<IP máy chạy WebService>:5000` (mở cổng 5000 trên Windows Firewall).
+
+## Bảo mật theo OWASP Top 10:2025
+
+| Nhóm | Đã làm | Ở đâu |
+|---|---|---|
+| A01 Broken Access Control | Tài khoản SQL quyền tối thiểu. Tệp chat chỉ thành viên phòng tải được, tin đã xoá thì không tải được nữa | `Database/ZaluChat_AppUser.sql`, `UploadPath` và `UploadAccessMiddleware` trong `Infrastructure/Infrastructure.cs` |
+| A02 Security Misconfiguration | Tài khoản mẫu chỉ được tạo ở Development; cảnh báo khi còn mật khẩu mặc định | `Data/DemoData.cs` |
+| A05 Injection | Mọi câu SQL dùng tham số | `Data/Db.cs` |
+| A06 Insecure Design | Không gửi được tin giả thông báo hệ thống | `Infrastructure/Infrastructure.cs` (`Rules.Message`) |
+| A07 Authentication Failures | Sai mật khẩu 5 lần: khoá đăng nhập tài khoản đó 15 phút. Sai mã OTP 5 lần: huỷ mã và khoá 10 phút. Xin mã tối đa 3 lần/15 phút, 10 lần/ngày. `/api/auth/...` tối đa 30 yêu cầu/phút mỗi IP | `AuthController.cs`, `Infrastructure/AttemptLimiter.cs`, `Program.cs` |
+| A09 Logging & Alerting | Log `Security`: đăng nhập, đổi/đặt lại mật khẩu, đổi email, bị chặn (không ghi mật khẩu, token, mã) | `Infrastructure/SecurityLog.cs` |
+| A10 Exceptional Conditions | Lỗi gửi email không làm thay đổi câu trả lời của "quên mật khẩu" | `EmailSender.SendInBackground` |
+
+Vượt giới hạn thì API trả về HTTP 429 với `TOO_MANY_ATTEMPTS`, `TOO_MANY_REQUESTS` hoặc `RATE_LIMITED`. Bộ đếm đăng nhập và số lần xin mã nằm trong bộ nhớ, khởi động lại WebService là đếm lại từ đầu; số lần sai OTP lưu trong bảng `Users`.
+
+**Còn lại, chưa làm:** băm token và mã đặt lại trong database (A04), danh sách đuôi tệp được phép tải lên (A06), nâng cấp thuật toán băm mật khẩu (A04).
 
 ## Cơ sở dữ liệu (6 bảng)
 
