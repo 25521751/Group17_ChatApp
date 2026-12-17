@@ -176,11 +176,16 @@ public static class Rules
         return d;
     }
 
+    /// <summary>Tiền tố client dùng để vẽ thông báo hệ thống; người dùng không được tự gửi.</summary>
+    private static readonly string[] SystemPrefixes = { "SYSTEM_NOTICE|", "\u001FSYS:" };
+
     public static string Message(string? content)
     {
         var c = (content ?? "").Trim();
         if (c.Length == 0 || c.Length > 2000)
             throw ApiError.BadRequest("INVALID_MESSAGE", "Tin nhắn 1-2000 ký tự.");
+        if (SystemPrefixes.Any(p => c.StartsWith(p, StringComparison.Ordinal)))
+            throw ApiError.BadRequest("INVALID_MESSAGE", "Tin nhắn không được bắt đầu bằng ký hiệu của hệ thống.");
         return c;
     }
 
