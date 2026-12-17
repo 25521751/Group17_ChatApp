@@ -14,9 +14,11 @@ public class AuthController : ApiControllerBase
     private readonly EmailSender _email;
     private readonly IConfiguration _config;
     private readonly SecurityLog _security;
+    private readonly AttemptLimiter _limiter;
 
-    public AuthController(Db db, EmailSender email, IConfiguration config, SecurityLog security) : base(db)
+    public AuthController(Db db, EmailSender email, IConfiguration config, SecurityLog security, AttemptLimiter limiter) : base(db)
     {
+        _limiter = limiter;
         _security = security;
         _email = email;
         _config = config;
@@ -25,6 +27,10 @@ public class AuthController : ApiControllerBase
     // Nhập sai mã OTP quá MaxResetAttempts lần: huỷ mã và khoá chức năng quên mật khẩu ResetLockMinutes phút
     private const int MaxResetAttempts = 5;
     private const int ResetLockMinutes = 10;
+
+    // Nhập sai mật khẩu 5 lần trong 15 phút: khoá đăng nhập tài khoản đó 15 phút
+    private const int MaxLoginAttempts = 5;
+    private static readonly TimeSpan LoginWindow = TimeSpan.FromMinutes(15);
 
     private record Account(string Username, string DisplayName, string Email, byte[] Salt, byte[] Hash);
 
@@ -67,11 +73,21 @@ public class AuthController : ApiControllerBase
     public ActionResult<LoginResponse> Login(LoginRequest req)
     {
         var account = FindAccount("Username = @username", new { username = (req.Username ?? "").Trim() });
+        // Dùng Username trong database làm khoá: SQL Server coi "alice" và "ALICE" là một
+        var loginKey = "login:" + (account?.Username ?? req.Username ?? "").Trim().ToLowerInvariant();
+        if (_limiter.Acquire(loginKey, MaxLoginAttempts, LoginWindow, LoginWindow) == 0)
+        {
+            _security.Warn("LOGIN_LOCKED", account?.Username, HttpContext);
+            throw ApiError.TooMany("TOO_MANY_ATTEMPTS", "Đăng nhập sai quá nhiều lần, hãy thử lại sau 15 phút.");
+        }
+        if (account == null) PasswordHasher.Hash(req.Password ?? "");   // tốn thời gian như tài khoản thật, không lộ tên nào tồn tại
         if (account == null || !PasswordHasher.Verify(req.Password ?? "", account.Salt, account.Hash))
         {
             _security.Warn("LOGIN_FAILED", account?.Username, HttpContext);
             throw ApiError.Unauthorized("INVALID_CREDENTIALS", "Sai tên đăng nhập hoặc mật khẩu.");
         }
+
+        _limiter.Reset(loginKey);
 
         var token = Guid.NewGuid().ToString("N");
         var days = _config.GetValue("SessionDays", 7);
@@ -123,12 +139,24 @@ public class AuthController : ApiControllerBase
     {
         var email = (req.Email ?? "").Trim();
         var account = FindAccount("Email = @email", new { email });
+
+        // Giới hạn số lần xin mã: 3 lần/15 phút và 10 lần/ngày cho mỗi email
+        var emailKey = (account?.Email ?? email).ToLowerInvariant();
+        var quarter = TimeSpan.FromMinutes(15);
+        var day = TimeSpan.FromDays(1);
+        if (_limiter.Acquire("forgot:" + emailKey, 3, quarter, quarter) == 0 ||
+            _limiter.Acquire("forgot-day:" + emailKey, 10, day, day) == 0)
+        {
+            _security.Warn("RESET_REQUEST_LIMITED", account?.Username, HttpContext);
+            throw ApiError.TooMany("TOO_MANY_REQUESTS", "Bạn đã yêu cầu mã quá nhiều lần, hãy thử lại sau.");
+        }
+
         // Đang bị khoá vì nhập sai nhiều lần thì không cấp mã mới (nếu không, kẻ đoán mã chỉ cần xin mã khác để đoán tiếp)
         if (account != null && !IsResetLocked(account.Username))
         {
             var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
-            Db.Execute("UPDATE Users SET ResetCode = @code, ResetCodeExpires = DATEADD(MINUTE, 10, SYSDATETIME()), ResetAttempts = 0 " +
-                       "WHERE Username = @username",
+            // KHÔNG đưa ResetAttempts về 0: nếu không, cứ sai 4 lần lại xin mã mới thì không bao giờ bị khoá
+            Db.Execute("UPDATE Users SET ResetCode = @code, ResetCodeExpires = DATEADD(MINUTE, 10, SYSDATETIME()) WHERE Username = @username",
                 new { code, username = account.Username });
             _email.Send(account.Email, "Mã đặt lại mật khẩu Zalu",
                 $"Xin chào {account.DisplayName},\n\nMã đặt lại mật khẩu của bạn là: {code}\nMã có hiệu lực trong 10 phút.");
@@ -167,8 +195,9 @@ public class AuthController : ApiControllerBase
         "SELECT COUNT(*) FROM Users WHERE Username = @username AND ResetLockedUntil > SYSDATETIME()", new { username });
 
     /// <summary>
-    /// Kiểm tra mã OTP, trả về Username nếu đúng. Mỗi lần sai tăng ResetAttempts;
-    /// sai đủ 5 lần thì huỷ mã và khoá 10 phút (kể cả nhập đúng trong lúc khoá cũng bị từ chối).
+    /// Kiểm tra mã OTP, trả về Username nếu đúng. Sai đủ 5 lần thì huỷ mã và khoá 10 phút
+    /// (kể cả nhập đúng trong lúc khoá cũng bị từ chối). Email không tồn tại cũng bị đếm và
+    /// trả lời y hệt, để không lộ email nào đã đăng ký.
     /// </summary>
     private string CheckResetCode(string? emailInput, string? codeInput)
     {
@@ -176,28 +205,43 @@ public class AuthController : ApiControllerBase
         var code = (codeInput ?? "").Trim();
 
         var username = Db.Scalar("SELECT Username FROM Users WHERE Email = @email", new { email }) as string;
-        if (username == null) throw ApiError.BadRequest("INVALID_CODE", "Mã không đúng hoặc đã hết hạn.");
-        if (IsResetLocked(username))
-            throw new ApiError(429, "TOO_MANY_ATTEMPTS", $"Bạn đã nhập sai mã {MaxResetAttempts} lần. Vui lòng thử lại sau {ResetLockMinutes} phút.");
+        if (username == null)
+        {
+            var attempt = _limiter.Acquire("code:" + email.ToLowerInvariant(), MaxResetAttempts,
+                TimeSpan.FromDays(1), TimeSpan.FromMinutes(ResetLockMinutes));
+            throw ResetCodeError(null, locked: attempt == 0 || attempt == MaxResetAttempts);
+        }
+
+        // Giữ lượt thử TRƯỚC khi so mã, trong một câu UPDATE: gửi nhiều yêu cầu cùng lúc cũng không quá 5 lượt.
+        // Lượt thứ 5 đặt luôn ResetLockedUntil (nhập đúng thì gỡ ra bên dưới); hết hạn khoá thì đếm lại từ 1.
+        var acquired = Db.Execute(
+            "UPDATE Users SET " +
+            "  ResetAttempts = CASE WHEN ResetLockedUntil IS NULL THEN ResetAttempts + 1 ELSE 1 END, " +
+            "  ResetLockedUntil = CASE WHEN ResetLockedUntil IS NULL AND ResetAttempts + 1 >= @max " +
+            "                          THEN DATEADD(MINUTE, @lockMinutes, SYSDATETIME()) ELSE NULL END " +
+            "WHERE Username = @username AND (ResetLockedUntil IS NULL OR ResetLockedUntil <= SYSDATETIME())",
+            new { username, max = MaxResetAttempts, lockMinutes = ResetLockMinutes });
+        if (acquired == 0) throw ResetCodeError(username, locked: true);
 
         if (Db.Exists("SELECT COUNT(*) FROM Users WHERE Username = @username AND ResetCode = @code AND ResetCodeExpires > SYSDATETIME()",
                 new { username, code }))
+        {
+            Db.Execute("UPDATE Users SET ResetAttempts = 0, ResetLockedUntil = NULL WHERE Username = @username", new { username });
             return username;
+        }
 
-        // Sai mã: tăng bộ đếm trong một câu UPDATE (tránh 2 yêu cầu cùng lúc đếm thiếu).
-        // Vế phải dùng giá trị CŨ của ResetAttempts nên "ResetAttempts + 1" là số lần sai mới.
-        Db.Execute(
-            "UPDATE Users SET " +
-            "  ResetAttempts = CASE WHEN ResetAttempts + 1 >= @max THEN 0 ELSE ResetAttempts + 1 END, " +
-            "  ResetLockedUntil = CASE WHEN ResetAttempts + 1 >= @max THEN DATEADD(MINUTE, @lockMinutes, SYSDATETIME()) ELSE ResetLockedUntil END, " +
-            "  ResetCode = CASE WHEN ResetAttempts + 1 >= @max THEN NULL ELSE ResetCode END, " +
-            "  ResetCodeExpires = CASE WHEN ResetAttempts + 1 >= @max THEN NULL ELSE ResetCodeExpires END " +
-            "WHERE Username = @username",
-            new { username, max = MaxResetAttempts, lockMinutes = ResetLockMinutes });
+        var locked = IsResetLocked(username);
+        if (locked)
+            Db.Execute("UPDATE Users SET ResetCode = NULL, ResetCodeExpires = NULL WHERE Username = @username", new { username });
+        throw ResetCodeError(username, locked);
+    }
 
-        if (IsResetLocked(username))
-            throw new ApiError(429, "TOO_MANY_ATTEMPTS", $"Bạn đã nhập sai mã {MaxResetAttempts} lần. Vui lòng thử lại sau {ResetLockMinutes} phút.");
-        throw ApiError.BadRequest("INVALID_CODE", "Mã không đúng hoặc đã hết hạn.");
+    private ApiError ResetCodeError(string? username, bool locked)
+    {
+        _security.Warn(locked ? "RESET_CODE_LOCKED" : "RESET_CODE_FAILED", username, HttpContext);
+        return locked
+            ? ApiError.TooMany("TOO_MANY_ATTEMPTS", $"Bạn đã nhập sai mã {MaxResetAttempts} lần. Vui lòng thử lại sau {ResetLockMinutes} phút.")
+            : ApiError.BadRequest("INVALID_CODE", "Mã không đúng hoặc đã hết hạn.");
     }
 
     /// <summary>GET /api/auth/sessions - các thiết bị đang đăng nhập (Cài đặt → Bảo mật).</summary>
