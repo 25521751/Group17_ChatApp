@@ -55,8 +55,9 @@ app.Use(async (context, next) =>
     }
 });
 app.UseMiddleware<ErrorMiddleware>();   // đổi lỗi thành JSON {code, message}
-app.UseStaticFiles();                   // phục vụ /uploads/... (ảnh, tệp)
-app.UseMiddleware<TokenMiddleware>();   // kiểm tra "Authorization: Bearer <token>"
+app.UseMiddleware<TokenMiddleware>();   // kiểm tra "Authorization: Bearer <token>" cho /api và /uploads
+app.UseMiddleware<UploadAccessMiddleware>();   // tệp chat: chỉ thành viên phòng mới tải được
+app.UseStaticFiles();                   // phục vụ /uploads/... (ảnh, tệp) sau khi đã kiểm tra quyền
 app.MapControllers();
 app.MapGet("/", () => "ZaluChat Web API đang chạy. Thử bằng Postman: POST /api/auth/login");
 

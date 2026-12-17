@@ -5,6 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>WebService</RootNamespace>
+    <!-- Mật khẩu SQL của zalu_app lưu bằng "dotnet user-secrets", không commit lên git -->
+    <UserSecretsId>zaluchat-webservice-group17</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

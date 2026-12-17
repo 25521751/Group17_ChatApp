@@ -68,7 +68,7 @@ public class ErrorMiddleware
 }
 
 /// <summary>
-/// Kiểm tra đăng nhập cho mọi đường dẫn /api/... (trừ đăng ký, đăng nhập, quên mật khẩu).
+/// Kiểm tra đăng nhập cho mọi đường dẫn /api/... và /uploads/... (trừ đăng ký, đăng nhập, quên mật khẩu).
 /// Client gửi header: Authorization: Bearer &lt;token nhận được khi đăng nhập&gt;
 /// Hợp lệ thì lưu Username vào HttpContext.Items và cập nhật LastSeen (dùng cho Online/Offline).
 /// </summary>
@@ -87,9 +87,11 @@ public class TokenMiddleware
     public async Task InvokeAsync(HttpContext context, Db db)
     {
         var path = context.Request.Path.Value ?? "";
-        var isApi = path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
+        // Ảnh/tệp tải lên cũng cần đăng nhập (quyền tối thiểu: không ai xem được khi chỉ có đường dẫn)
+        var isProtected = path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
+                          || path.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase);
         var isPublic = PublicPaths.Any(p => path.Equals(p, StringComparison.OrdinalIgnoreCase));
-        if (!isApi || isPublic)
+        if (!isProtected || isPublic)
         {
             await _next(context);
             return;
@@ -111,6 +113,39 @@ public class TokenMiddleware
         db.Execute("UPDATE Users SET LastSeen = SYSDATETIME() WHERE Username = @username", new { username });
         context.Items["Username"] = username;
         context.Items["Token"] = token;
+        await _next(context);
+    }
+}
+
+/// <summary>
+/// Tệp gửi trong chat (/uploads/files/...) chỉ thành viên của phòng chứa tin nhắn đó mới tải được,
+/// và tin đã bị xoá thì không ai tải được nữa. Chạy sau TokenMiddleware (đã có Username).
+/// Ảnh đại diện (/uploads/avatars, /uploads/rooms) chỉ cần đăng nhập.
+/// </summary>
+public class UploadAccessMiddleware
+{
+    private readonly RequestDelegate _next;
+
+    public UploadAccessMiddleware(RequestDelegate next) => _next = next;
+
+    public async Task InvokeAsync(HttpContext context, Db db)
+    {
+        var path = context.Request.Path.Value ?? "";
+        if (path.StartsWith("/uploads/files/", StringComparison.OrdinalIgnoreCase))
+        {
+            var username = context.Items["Username"] as string;
+            var allowed = username != null && db.Exists(
+                "SELECT COUNT(*) FROM Messages m JOIN RoomMembers rm ON rm.RoomId = m.RoomId " +
+                "WHERE m.FilePath = @path AND m.IsDeleted = 0 AND rm.Username = @username",
+                new { path, username });
+            if (!allowed)
+            {
+                // 404 thay vì 403 để không lộ tệp nào đang tồn tại
+                context.Response.StatusCode = 404;
+                await context.Response.WriteAsJsonAsync(new { code = "FILE_NOT_FOUND", message = "Không tìm thấy tệp." });
+                return;
+            }
+        }
         await _next(context);
     }
 }

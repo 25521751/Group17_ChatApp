@@ -1,4 +1,4 @@
-﻿using ChatappZalu;
+using ChatappZalu;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -101,6 +101,7 @@ namespace ClientForm
                 string errormessage = ex.Code switch
                 {
                     "INVALID_CODE" => "Mã OTP không hợp lệ.",
+                    "TOO_MANY_ATTEMPTS" => "Bạn đã nhập sai mã OTP 5 lần. Vui lòng thử lại sau 10 phút.",
                     "CANNOT_CONNECT" => "Không kết nối được WebService tại http://127.0.0.1:5000.",
                     "TIMEOUT" => "WebService không phản hồi.",
                     _ => ex.Message

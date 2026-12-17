@@ -20,6 +20,10 @@ public class AuthController : ApiControllerBase
         _config = config;
     }
 
+    // Nhập sai mã OTP quá MaxResetAttempts lần: huỷ mã và khoá chức năng quên mật khẩu ResetLockMinutes phút
+    private const int MaxResetAttempts = 5;
+    private const int ResetLockMinutes = 10;
+
     private record Account(string Username, string DisplayName, string Email, byte[] Salt, byte[] Hash);
 
     private Account? FindAccount(string where, object args) => Db.QueryFirst(
@@ -108,10 +112,12 @@ public class AuthController : ApiControllerBase
     {
         var email = (req.Email ?? "").Trim();
         var account = FindAccount("Email = @email", new { email });
-        if (account != null)
+        // Đang bị khoá vì nhập sai nhiều lần thì không cấp mã mới (nếu không, kẻ đoán mã chỉ cần xin mã khác để đoán tiếp)
+        if (account != null && !IsResetLocked(account.Username))
         {
             var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
-            Db.Execute("UPDATE Users SET ResetCode = @code, ResetCodeExpires = DATEADD(MINUTE, 10, SYSDATETIME()) WHERE Username = @username",
+            Db.Execute("UPDATE Users SET ResetCode = @code, ResetCodeExpires = DATEADD(MINUTE, 10, SYSDATETIME()), ResetAttempts = 0 " +
+                       "WHERE Username = @username",
                 new { code, username = account.Username });
             _email.Send(account.Email, "Mã đặt lại mật khẩu Zalu",
                 $"Xin chào {account.DisplayName},\n\nMã đặt lại mật khẩu của bạn là: {code}\nMã có hiệu lực trong 10 phút.");
@@ -124,15 +130,12 @@ public class AuthController : ApiControllerBase
     [HttpPost("reset-password")]
     public ActionResult<ResultDto> ResetPassword(ResetPasswordRequest req)
     {
-        var email = (req.Email ?? "").Trim();
-        var code = (req.Code ?? "").Trim();
-        var username = Db.Scalar(
-            "SELECT Username FROM Users WHERE Email = @email AND ResetCode = @code AND ResetCodeExpires > SYSDATETIME()",
-            new { email, code }) as string;
-        if (username == null) throw ApiError.BadRequest("INVALID_CODE", "Mã không đúng hoặc đã hết hạn.");
+        var newPassword = Rules.Password(req.NewPassword);   // kiểm tra trước để mật khẩu sai định dạng không bị tính là nhập sai mã
+        var username = CheckResetCode(req.Email, req.Code);
 
-        var (salt, hash) = PasswordHasher.Hash(Rules.Password(req.NewPassword));
-        Db.Execute("UPDATE Users SET PasswordSalt = @salt, PasswordHash = @hash, ResetCode = NULL, ResetCodeExpires = NULL WHERE Username = @username",
+        var (salt, hash) = PasswordHasher.Hash(newPassword);
+        Db.Execute("UPDATE Users SET PasswordSalt = @salt, PasswordHash = @hash, ResetCode = NULL, ResetCodeExpires = NULL, " +
+                   "ResetAttempts = 0, ResetLockedUntil = NULL WHERE Username = @username",
             new { salt, hash, username });
         Db.Execute("DELETE FROM Sessions WHERE Username = @username", new { username });
         return new ResultDto("PASSWORD_RESET", "Đã đặt lại mật khẩu, hãy đăng nhập lại.");
@@ -141,15 +144,47 @@ public class AuthController : ApiControllerBase
     [HttpPost("verify-reset-code")]
     public ActionResult<ResultDto> VerifyResetCode(VerifyCodeRequest req)
     {
-        var email = (req.Email ?? "").Trim();
-        var code = (req.Code ?? "").Trim();
-        var username = Db.Scalar(
-            "SELECT Username FROM Users WHERE Email = @email AND ResetCode = @code AND ResetCodeExpires > SYSDATETIME()",
-            new { email, code }) as string;
-        if (username == null) throw ApiError.BadRequest("INVALID_CODE", "Mã không đúng hoặc đã hết hạn.");
+        CheckResetCode(req.Email, req.Code);
 
         // Không xóa mã ở đây vì bước đổi mật khẩu còn cần dùng lại
         return new ResultDto("CODE_VALID", "Mã hợp lệ.");
+    }
+
+    private bool IsResetLocked(string username) => Db.Exists(
+        "SELECT COUNT(*) FROM Users WHERE Username = @username AND ResetLockedUntil > SYSDATETIME()", new { username });
+
+    /// <summary>
+    /// Kiểm tra mã OTP, trả về Username nếu đúng. Mỗi lần sai tăng ResetAttempts;
+    /// sai đủ 5 lần thì huỷ mã và khoá 10 phút (kể cả nhập đúng trong lúc khoá cũng bị từ chối).
+    /// </summary>
+    private string CheckResetCode(string? emailInput, string? codeInput)
+    {
+        var email = (emailInput ?? "").Trim();
+        var code = (codeInput ?? "").Trim();
+
+        var username = Db.Scalar("SELECT Username FROM Users WHERE Email = @email", new { email }) as string;
+        if (username == null) throw ApiError.BadRequest("INVALID_CODE", "Mã không đúng hoặc đã hết hạn.");
+        if (IsResetLocked(username))
+            throw new ApiError(429, "TOO_MANY_ATTEMPTS", $"Bạn đã nhập sai mã {MaxResetAttempts} lần. Vui lòng thử lại sau {ResetLockMinutes} phút.");
+
+        if (Db.Exists("SELECT COUNT(*) FROM Users WHERE Username = @username AND ResetCode = @code AND ResetCodeExpires > SYSDATETIME()",
+                new { username, code }))
+            return username;
+
+        // Sai mã: tăng bộ đếm trong một câu UPDATE (tránh 2 yêu cầu cùng lúc đếm thiếu).
+        // Vế phải dùng giá trị CŨ của ResetAttempts nên "ResetAttempts + 1" là số lần sai mới.
+        Db.Execute(
+            "UPDATE Users SET " +
+            "  ResetAttempts = CASE WHEN ResetAttempts + 1 >= @max THEN 0 ELSE ResetAttempts + 1 END, " +
+            "  ResetLockedUntil = CASE WHEN ResetAttempts + 1 >= @max THEN DATEADD(MINUTE, @lockMinutes, SYSDATETIME()) ELSE ResetLockedUntil END, " +
+            "  ResetCode = CASE WHEN ResetAttempts + 1 >= @max THEN NULL ELSE ResetCode END, " +
+            "  ResetCodeExpires = CASE WHEN ResetAttempts + 1 >= @max THEN NULL ELSE ResetCodeExpires END " +
+            "WHERE Username = @username",
+            new { username, max = MaxResetAttempts, lockMinutes = ResetLockMinutes });
+
+        if (IsResetLocked(username))
+            throw new ApiError(429, "TOO_MANY_ATTEMPTS", $"Bạn đã nhập sai mã {MaxResetAttempts} lần. Vui lòng thử lại sau {ResetLockMinutes} phút.");
+        throw ApiError.BadRequest("INVALID_CODE", "Mã không đúng hoặc đã hết hạn.");
     }
 
     /// <summary>GET /api/auth/sessions - các thiết bị đang đăng nhập (Cài đặt → Bảo mật).</summary>

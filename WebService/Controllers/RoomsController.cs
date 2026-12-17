@@ -256,9 +256,11 @@ public class RoomsController : ApiControllerBase
     [HttpDelete("messages/{messageId:long}")]
     public ActionResult<MessageDto> DeleteMessage(long messageId)
     {
-        var sender = Db.Scalar("SELECT Sender FROM Messages WHERE MessageId = @messageId", new { messageId }) as string
-                     ?? throw ApiError.NotFound("MESSAGE_NOT_FOUND", "Không tìm thấy tin nhắn.");
-        if (!string.Equals(sender, Me, StringComparison.OrdinalIgnoreCase))
+        var message = Db.QueryFirst("SELECT RoomId, Sender FROM Messages WHERE MessageId = @messageId", new { messageId },
+                          r => new { RoomId = r.Str("RoomId"), Sender = r.Str("Sender") })
+                      ?? throw ApiError.NotFound("MESSAGE_NOT_FOUND", "Không tìm thấy tin nhắn.");
+        RequireMember(message.RoomId);   // đã rời phòng thì không còn quyền gì với tin trong phòng đó
+        if (!string.Equals(message.Sender, Me, StringComparison.OrdinalIgnoreCase))
             throw ApiError.Forbidden("NOT_OWNER", "Chỉ xoá được tin nhắn của mình.");
 
         Db.Execute("UPDATE Messages SET IsDeleted = 1 WHERE MessageId = @messageId", new { messageId });
