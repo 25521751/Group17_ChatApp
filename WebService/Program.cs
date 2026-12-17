@@ -26,7 +26,7 @@ Directory.CreateDirectory(Path.Combine(webRoot, "uploads"));
 // Kiểm tra kết nối SQL Server và tạo tài khoản mẫu
 try
 {
-    DemoData.Seed(app.Services.GetRequiredService<Db>(), app.Configuration, app.Logger);
+    DemoData.Seed(app.Services.GetRequiredService<Db>(), app.Configuration, app.Environment, app.Logger);
 }
 catch (Exception ex)
 {
