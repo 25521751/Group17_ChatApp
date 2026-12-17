@@ -89,7 +89,7 @@ public class TokenMiddleware
         var path = context.Request.Path.Value ?? "";
         // Ảnh/tệp tải lên cũng cần đăng nhập (quyền tối thiểu: không ai xem được khi chỉ có đường dẫn)
         var isProtected = path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
-                          || path.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase);
+                          || UploadPath.IsUpload(path);
         var isPublic = PublicPaths.Any(p => path.Equals(p, StringComparison.OrdinalIgnoreCase));
         if (!isProtected || isPublic)
         {
@@ -115,6 +115,19 @@ public class TokenMiddleware
         context.Items["Token"] = token;
         await _next(context);
     }
+}
+
+/// <summary>
+/// Dạng đường dẫn hợp lệ DUY NHẤT của tệp tải lên (đúng dạng SaveUpload tạo ra). Program.cs chỉ phục vụ tệp tĩnh
+/// khi khớp mẫu này. Nếu chỉ chặn theo "bắt đầu bằng /uploads/files/" thì "//uploads/files/x" hay "/uploads//files/x"
+/// vẫn trỏ tới cùng một tệp trên ổ đĩa nhưng lại vượt qua được bước kiểm tra quyền.
+/// </summary>
+public static class UploadPath
+{
+    private static readonly Regex Pattern = new(
+        @"^/uploads/(avatars|rooms|files)/[0-9a-f]{32}(\.[^/\\:]*)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    public static bool IsUpload(string path) => Pattern.IsMatch(path);
 }
 
 /// <summary>

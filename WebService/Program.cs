@@ -1,6 +1,7 @@
 using WebService.Data;
 using WebService.Infrastructure;
 using System.Text;
+using Microsoft.Extensions.FileProviders;
 
 // =====================================================================
 //  ZaluChat Web API (Nhóm 17)
@@ -57,7 +58,10 @@ app.Use(async (context, next) =>
 app.UseMiddleware<ErrorMiddleware>();   // đổi lỗi thành JSON {code, message}
 app.UseMiddleware<TokenMiddleware>();   // kiểm tra "Authorization: Bearer <token>" cho /api và /uploads
 app.UseMiddleware<UploadAccessMiddleware>();   // tệp chat: chỉ thành viên phòng mới tải được
-app.UseStaticFiles();                   // phục vụ /uploads/... (ảnh, tệp) sau khi đã kiểm tra quyền
+// Phục vụ /uploads/... (ảnh, tệp) sau khi đã kiểm tra quyền; đường dẫn viết kiểu khác thì không phục vụ.
+// Chỉ rõ FileProvider vì lần chạy đầu chưa có wwwroot, ASP.NET sẽ không tự phục vụ thư mục vừa tạo.
+app.UseWhen(context => UploadPath.IsUpload(context.Request.Path.Value ?? ""), branch =>
+    branch.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(webRoot) }));
 app.MapControllers();
 app.MapGet("/", () => "ZaluChat Web API đang chạy. Thử bằng Postman: POST /api/auth/login");
 
