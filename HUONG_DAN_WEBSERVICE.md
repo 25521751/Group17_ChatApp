@@ -77,6 +77,22 @@ WebService nên kết nối bằng tài khoản `zaluchat_app`, chỉ có đúng
 
 Chạy lại `ZaluChat.sql` thì phải chạy lại `PhanQuyen.sql`. Khi thêm API dùng bảng/cột mới mà gặp lỗi `permission was denied`, thêm đúng quyền còn thiếu vào `PhanQuyen.sql`.
 
+## Bảo mật theo OWASP Top 10:2025
+
+| Nhóm | Đã làm | Ở đâu |
+|---|---|---|
+| A01 Broken Access Control | Tài khoản SQL quyền tối thiểu | `Database/PhanQuyen.sql` |
+| A02 Security Misconfiguration | Tài khoản mẫu chỉ được tạo ở Development; cảnh báo khi còn mật khẩu mặc định | `Data/DemoData.cs` |
+| A05 Injection | Mọi câu SQL dùng tham số | `Data/Db.cs` |
+| A06 Insecure Design | Không gửi được tin giả thông báo hệ thống | `Infrastructure/Infrastructure.cs` (`Rules.Message`) |
+| A07 Authentication Failures | Sai mật khẩu 5 lần: khoá đăng nhập tài khoản đó 15 phút. Sai mã OTP 5 lần: huỷ mã. Xin mã tối đa 3 lần/15 phút, 10 lần/ngày. `/api/auth/...` tối đa 30 yêu cầu/phút mỗi IP | `AuthController.cs`, `Infrastructure/AttemptLimiter.cs`, `Program.cs` |
+| A09 Logging & Alerting | Log `Security`: đăng nhập, đổi/đặt lại mật khẩu, đổi email, bị chặn (không ghi mật khẩu, token, mã) | `Infrastructure/SecurityLog.cs` |
+| A10 Exceptional Conditions | Lỗi gửi email không làm thay đổi câu trả lời của "quên mật khẩu" | `EmailSender.SendInBackground` |
+
+Vượt giới hạn thì API trả về HTTP 429 với `TOO_MANY_ATTEMPTS`, `TOO_MANY_REQUESTS` hoặc `RATE_LIMITED`. Bộ đếm nằm trong bộ nhớ, khởi động lại WebService là đếm lại từ đầu.
+
+**Còn lại, chưa làm:** băm token và mã đặt lại trong database (A04), kiểm tra quyền khi tải tệp chat (A01), nâng cấp thuật toán băm mật khẩu (A04).
+
 ## Cơ sở dữ liệu (6 bảng)
 
 ```mermaid
