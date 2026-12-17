@@ -28,7 +28,8 @@ Group17_ChatApp/
 │   └── ApiClient.cs              ← MỚI: gọi WebService từ WinForms
 ├── Server/                       (giữ nguyên)
 ├── Database/
-│   └── ZaluChat.sql              ← MỚI: tạo database + 6 bảng
+│   ├── ZaluChat.sql              ← MỚI: tạo database + 6 bảng
+│   └── PhanQuyen.sql             ← MỚI: tài khoản SQL quyền tối thiểu cho WebService
 ├── WebService/                   ← MỚI: project ASP.NET Core Web API
 ├── Postman/
 │   └── ZaluChat.postman_collection.json   ← MỚI: kiểm thử API
@@ -41,7 +42,7 @@ Group17_ChatApp/
 2. **Chuỗi kết nối:** mở `WebService/appsettings.json`, sửa `ConnectionStrings:ZaluChat` nếu cần.
    - Mặc định: `Server=localhost;...;Trusted_Connection=True` (đăng nhập Windows).
    - SQL Express: `Server=localhost\SQLEXPRESS;Database=ZaluChat;Trusted_Connection=True;TrustServerCertificate=True`
-   - Tài khoản sa: `Server=localhost;Database=ZaluChat;User Id=sa;Password=...;TrustServerCertificate=True`
+   - Tài khoản quyền tối thiểu (khuyên dùng): xem mục **Phân quyền tối thiểu** bên dưới. Không dùng `sa`.
 3. **Chạy WebService:** trong Visual Studio chuột phải `WebService` → **Set as Startup Project** → F5. Hoặc mở terminal:
    ```bash
    cd WebService
@@ -51,6 +52,30 @@ Group17_ChatApp/
 4. **Thử bằng Postman:** Import `Postman/ZaluChat.postman_collection.json` → gửi **1. Tài khoản → Đăng nhập (alice)** trước. Token tự lưu vào biến `{{token}}`, các yêu cầu khác dùng được ngay.
 
 Máy khác trong LAN gọi API qua `http://<IP máy chạy WebService>:5000` (mở cổng 5000 trên Windows Firewall).
+
+## Phân quyền tối thiểu (least privilege)
+
+WebService nên kết nối bằng tài khoản `zaluchat_app`, chỉ có đúng quyền mà API cần. Nếu WebService bị tấn công, kẻ tấn công không thể `DROP` bảng, xoá tài khoản hay sửa nội dung tin nhắn qua tài khoản này.
+
+| Bảng | SELECT | INSERT | DELETE | UPDATE (chỉ các cột) |
+|---|---|---|---|---|
+| `Users` | ✓ | ✓ | – | Email, DisplayName, PasswordSalt, PasswordHash, Bio, AvatarPath, LastSeen, ResetCode, ResetCodeExpires |
+| `Sessions` | ✓ | ✓ | ✓ | – |
+| `Friendships` | ✓ | ✓ | ✓ | Status |
+| `ChatRooms` | ✓ | ✓ | ✓ | RoomName, AvatarPath |
+| `RoomMembers` | ✓ | ✓ | ✓ | IsAdmin |
+| `Messages` | ✓ | ✓ | – | IsDeleted |
+
+1. Bật đăng nhập SQL: SSMS → chuột phải server → **Properties → Security → SQL Server and Windows Authentication mode**, rồi khởi động lại SQL Server.
+2. Mở `Database/PhanQuyen.sql`, điền `@MatKhau`, nhấn **F5**. Bảng kết quả phải có `DuocPhep` bằng `MongDoi` ở mọi dòng. Không commit file khi đang có mật khẩu.
+3. Lưu chuỗi kết nối bằng user-secrets (nằm ngoài repo, được ưu tiên hơn `appsettings.json` khi chạy ở môi trường Development):
+   ```bash
+   cd WebService
+   dotnet user-secrets set "ConnectionStrings:ZaluChat" "Server=localhost;Database=ZaluChat;User Id=zaluchat_app;Password=<mật khẩu>;TrustServerCertificate=True"
+   ```
+   Khi không chạy ở Development, đặt biến môi trường `ConnectionStrings__ZaluChat` với cùng giá trị.
+
+Chạy lại `ZaluChat.sql` thì phải chạy lại `PhanQuyen.sql`. Khi thêm API dùng bảng/cột mới mà gặp lỗi `permission was denied`, thêm đúng quyền còn thiếu vào `PhanQuyen.sql`.
 
 ## Cơ sở dữ liệu (6 bảng)
 
