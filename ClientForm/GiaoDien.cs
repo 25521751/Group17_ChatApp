@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
@@ -12,26 +14,12 @@ namespace ClientForm
 {
     public partial class GiaoDien : Form
     {
-        private sealed class GlobalMessageLayout
-        {
-            public bool IsMine { get; }
-            public Panel Bubble { get; }
-            public PictureBox Avatar { get; }
 
-            public GlobalMessageLayout(bool isMine, Panel bubble, PictureBox avatar)
-            {
-                IsMine = isMine;
-                Bubble = bubble;
-                Avatar = avatar;
-            }
-        }
 
         private const string GlobalRoomId = "GLOBAL";
         private bool logoutRequestPending = false;
-        private readonly HashSet<long> renderedMessageIds = new HashSet<long>();
+        private TinNhanChat globalchat = null!;
         private readonly Dictionary<string, string?> globalMemberAvatarPaths = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, Image> avatarImageCache = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
-        private long lastGlobalMessageId;
         private bool globalChatLoaded;
         private bool pollingGlobalMessages;
         private bool sendingGlobalMessage;
@@ -46,23 +34,27 @@ namespace ClientForm
             ChuyenPanelMenu(pnl_Chat);
             pnl_HoiThoaiCaNhan.Visible = false;
             pnl_HoiThoaiNhom.Visible = true;
+            globalchat = new TinNhanChat(flp_TinNhanNhom, globalMemberAvatarPaths);
             lb_TenNhom.Text = "Nhóm chat tổng";
             lb_TrangThaiOnlineNhom.Text = "Tất cả tài khoản";
+            KhoiTaoNhanTinRieng();   // GiaoDien.NhanTinRieng.cs
+            KhoiTaoBanBe();
         }
 
         private async void GiaoDien_Shown(object? sender, EventArgs e)
         {
             await LoadGlobalChatAsync();
             if (globalChatLoaded) globalChatTimer.Start();
+            await TaiDanhSachTroChuyenAsync(showError: false);
+            roomListTimer.Start();
         }
 
         private void GiaoDien_FormClosed(object? sender, FormClosedEventArgs e)
         {
             globalChatTimer.Stop();
             globalChatTimer.Dispose();
-            foreach (var image in avatarImageCache.Values)
-                image.Dispose();
-            avatarImageCache.Clear();
+            globalchat.Dispose();
+            DungNhanTinRieng();
         }
 
         private bool loadingGlobalChat;
@@ -83,16 +75,14 @@ namespace ClientForm
                 globalMemberAvatarPaths.Clear();
                 foreach (var member in room.Members)
                     globalMemberAvatarPaths[member.Username] = member.AvatarPath;
-                flp_TinNhanNhom.Controls.Clear();
-                renderedMessageIds.Clear();
-                lastGlobalMessageId = 0;
+                globalchat.Clear();
 
                 foreach (var message in messages)
-                    AddGlobalMessage(message);
+                    globalchat.AddMessage(message);
 
                 globalChatLoaded = true;
                 if (messages.Count == 0)
-                    AddGlobalChatNotice("Chưa có tin nhắn. Hãy gửi lời chào đầu tiên!");
+                    globalchat.ShowNotice("Chưa có tin nhắn. Hãy gửi lời chào đầu tiên!");
             }
             catch (ApiException ex)
             {
@@ -126,9 +116,9 @@ namespace ClientForm
             pollingGlobalMessages = true;
             try
             {
-                var messages = await ApiClientManager.Api.GetNewMessagesAsync(GlobalRoomId, lastGlobalMessageId);
+                var messages = await ApiClientManager.Api.GetNewMessagesAsync(GlobalRoomId, globalchat.LastMessageId);
                 foreach (var message in messages)
-                    AddGlobalMessage(message);
+                    globalchat.AddMessage(message);
                 lb_TrangThaiOnlineNhom.Text = globalRoomMemberCount + " thành viên";
             }
             catch (ApiException ex)
@@ -157,163 +147,137 @@ namespace ClientForm
             }
         }
 
-        private void AddGlobalMessage(MessageDto message)
+
+        private bool IsImageFile(string? fileName)
         {
-            if (!renderedMessageIds.Add(message.MessageId)) return;
-            if (message.MessageId > lastGlobalMessageId)
-                lastGlobalMessageId = message.MessageId;
+            if (string.IsNullOrWhiteSpace(fileName))
+                return false;
 
-            var flow = flp_TinNhanNhom;
-            if (renderedMessageIds.Count == 1 && flow.Controls.Count == 1 && flow.Controls[0] is Label)
-                flow.Controls.Clear();
-            int rowWidth = Math.Max(240, flow.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 18);
-            const int avatarSize = 38;
-            const int gap = 8;
-            int maxBubbleWidth = Math.Max(160, Math.Min(440, rowWidth - avatarSize - gap - 20));
-            bool isMine = string.Equals(message.Sender, ApiClientManager.Api.Username, StringComparison.OrdinalIgnoreCase);
-            string bodyText = message.IsDeleted
-                ? "Tin nhắn đã bị xóa."
-                : message.Content ?? (message.FileName == null ? "" : "[Tệp] " + message.FileName);
-            string headerText = message.SenderName + "  ·  " + message.SentAt.ToLocalTime().ToString("HH:mm");
-            using var headerFont = new Font("Segoe UI", 9F, FontStyle.Bold);
-            using var bodyFont = new Font("Segoe UI", 10F);
-            Size measuredBody = TextRenderer.MeasureText(bodyText, bodyFont,
-                new Size(maxBubbleWidth - 24, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
-            Size measuredHeader = TextRenderer.MeasureText(headerText, headerFont);
-            int bubbleWidth = Math.Min(maxBubbleWidth, Math.Max(150, Math.Max(measuredBody.Width, measuredHeader.Width) + 20));
-            int bodyWidth = bubbleWidth - 20;
-            int bodyHeight = Math.Max(20, TextRenderer.MeasureText(bodyText, bodyFont,
-                new Size(bodyWidth, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl).Height + 2);
-            int bubbleHeight = 8 + 18 + 5 + bodyHeight + 10;
+            string extension = Path.GetExtension(fileName).ToLowerInvariant();
 
-            var row = new Panel
-            {
-                Width = rowWidth,
-                Height = bubbleHeight + 8,
-                Margin = new Padding(4),
-                BackColor = Color.Transparent
-            };
-            var bubble = new Panel
-            {
-                Size = new Size(bubbleWidth, bubbleHeight),
-                Location = new Point(isMine ? rowWidth - bubbleWidth - avatarSize - gap - 8 : avatarSize + gap + 8, 4),
-                BackColor = isMine ? Color.FromArgb(219, 234, 254) : Color.White,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-            var header = new Label
-            {
-                AutoSize = false,
-                Text = headerText,
-                TextAlign = isMine ? ContentAlignment.MiddleRight : ContentAlignment.MiddleLeft,
-                Font = headerFont,
-                ForeColor = Color.FromArgb(71, 85, 105),
-                Location = new Point(10, 7),
-                Size = new Size(bodyWidth, 18)
-            };
-            var body = new Label
-            {
-                AutoSize = false,
-                Text = bodyText,
-                Font = bodyFont,
-                Location = new Point(10, 30),
-                Size = new Size(bodyWidth, bodyHeight)
-            };
+            string[] imageExtensions = { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp" };
 
-            var avatar = new PictureBox
-            {
-                Size = new Size(avatarSize, avatarSize),
-                Location = new Point(isMine ? rowWidth - avatarSize - 8 : 8, (row.Height - avatarSize) / 2),
-                BackColor = Color.FromArgb(203, 213, 225),
-                SizeMode = PictureBoxSizeMode.Zoom,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-            var initials = new Label
-            {
-                Dock = DockStyle.Fill,
-                Text = GetInitials(message.SenderName),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(30, 41, 59),
-                BackColor = Color.Transparent
-            };
-            avatar.Controls.Add(initials);
-            bubble.Controls.Add(header);
-            bubble.Controls.Add(body);
-            row.Controls.Add(bubble);
-            row.Controls.Add(avatar);
-            row.Tag = new GlobalMessageLayout(isMine, bubble, avatar);
-            flow.Controls.Add(row);
-            flow.ScrollControlIntoView(row);
-
-            if (globalMemberAvatarPaths.TryGetValue(message.Sender, out string? avatarPath) && !string.IsNullOrWhiteSpace(avatarPath))
-                _ = LoadAvatarAsync(avatar, initials, avatarPath);
+            return imageExtensions.Contains(extension);
         }
 
-        private void Flp_TinNhanNhom_SizeChanged(object? sender, EventArgs e)
-        {
-            int rowWidth = Math.Max(240, flp_TinNhanNhom.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 18);
-            foreach (Control control in flp_TinNhanNhom.Controls)
-            {
-                if (control is not Panel row || !(row.Tag is GlobalMessageLayout layout))
-                    continue;
-
-                row.Width = rowWidth;
-                int bubbleWidth = layout.Bubble.Width;
-                layout.Bubble.Location = new Point(
-                    layout.IsMine ? rowWidth - bubbleWidth - layout.Avatar.Width - 16 : layout.Avatar.Width + 16,
-                    4);
-                layout.Avatar.Location = new Point(
-                    layout.IsMine ? rowWidth - layout.Avatar.Width - 8 : 8,
-                    (row.Height - layout.Avatar.Height) / 2);
-            }
-        }
-
-        private static string GetInitials(string displayName)
-        {
-            string[] parts = displayName.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length > 1)
-                return (parts[0][0].ToString() + parts[parts.Length - 1][0]).ToUpperInvariant();
-            return displayName.Length == 0 ? "?" : displayName.Substring(0, 1).ToUpperInvariant();
-        }
-
-        private async System.Threading.Tasks.Task LoadAvatarAsync(PictureBox picture, Label initials, string path)
+        private async Task LoadMessageImageAsync(PictureBox picture, Label loadingLabel, string filePath)
         {
             try
             {
-                if (!avatarImageCache.TryGetValue(path, out Image? image))
-                {
-                    image = await ApiClientManager.Api.DownloadImageAsync(path);
-                    if (IsDisposed || picture.IsDisposed)
-                    {
-                        image.Dispose();
-                        return;
-                    }
-                    avatarImageCache[path] = image;
-                }
+                Image image = await ApiClientManager.Api.DownloadImageAsync(filePath);
 
-                if (!IsDisposed && !picture.IsDisposed)
+                if (IsDisposed || picture.IsDisposed)
                 {
-                    picture.Image = image;
-                    initials.Visible = false;
+                    image.Dispose();
+                    return;
                 }
+                picture.Image = image;
+                loadingLabel.Visible = false;
             }
-            catch
+            catch (Exception)
             {
-                // Giữ avatar chữ cái nếu ảnh chưa có hoặc không tải được.
+                if (!picture.IsDisposed && !loadingLabel.IsDisposed)
+                {
+                    loadingLabel.Text = "Không thể tải hình ảnh.";
+                    loadingLabel.ForeColor = Color.Red;
+                }
             }
         }
 
-        private void AddGlobalChatNotice(string text)
+        private async Task DownloadMessageFileAsync(string filePath, string fileName)
         {
-            flp_TinNhanNhom.Controls.Clear();
-            flp_TinNhanNhom.Controls.Add(new Label
+            try
             {
-                AutoSize = true,
-                Text = text,
-                Font = new Font("Segoe UI", 10F),
-                ForeColor = Color.Gray,
-                Margin = new Padding(12)
-            });
+                using SaveFileDialog dialog = new SaveFileDialog();
+
+                dialog.Title = "Lưu tệp đính kèm";
+                dialog.FileName = Path.GetFileName(fileName);
+                dialog.Filter = "Tất cả tệp|*.*";
+                dialog.OverwritePrompt = true;
+
+                if (dialog.ShowDialog() != DialogResult.OK)
+                    return;
+
+                byte[] data = await ApiClientManager.Api.DownloadFileAsync(filePath);
+
+                await File.WriteAllBytesAsync(
+                    dialog.FileName,
+                    data
+                );
+
+                MessageBox.Show(
+                    "Tải tệp thành công!\n" + dialog.FileName,
+                    "Thông báo",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Không thể tải tệp.\n" + ex.Message,
+                    "Lỗi tải tệp",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+        }
+
+        private async void btn_DinhKemNhom_Click(object sender, EventArgs e)
+        {
+            if (sendingGlobalMessage)
+                return;
+            string content = txt_NoiDungNhom.Text.Trim();
+            sendingGlobalMessage = true;
+            btn_DinhKemNhom.Enabled = false;
+            try
+            {
+                OpenFileDialog dialog = new OpenFileDialog();
+                dialog.Title = "Chọn ảnh/tệp để gửi";
+                dialog.Filter = "Tệp ảnh (*.jpg;*.jpeg;*.png;*.gif)|*.jpg;*.jpeg;*.png;*.gif|Tất cả tệp (*.*)|*.*";
+                dialog.Multiselect = false;
+                var dialogresult = dialog.ShowDialog();
+                if (dialogresult == DialogResult.OK)
+                {
+                    var filePath = dialog.FileName;
+                    //Kiem tra kich thuoc file truoc khi gui, neu lon hon 20MB thi hien thong bao loi
+                    FileInfo fileInfo = new FileInfo(filePath);
+                    if (fileInfo.Length > 20 * 1024 * 1024)
+                    {
+                        MessageBox.Show(
+                            "Kích thước tệp quá lớn. Vui lòng chọn tệp nhỏ hơn 20MB.",
+                            "Gửi tệp thất bại",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
+                        return;
+                    }
+                    var message = await ApiClientManager.Api.SendFileAsync(GlobalRoomId, filePath, content);
+                    txt_NoiDungNhom.Clear();
+                    globalchat.AddMessage(message);
+                    globalChatLoaded = true;
+                }
+            }
+            catch (ApiException ex)
+            {
+                MessageBox.Show(
+                    "Không gửi được tệp.\n" + ex.Message,
+                    "Gửi tệp thất bại",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Có lỗi khi gửi tệp.\n" + ex.Message,
+                    "Lỗi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                sendingGlobalMessage = false;
+                btn_DinhKemNhom.Enabled = true;
+            }
         }
 
         private async void btn_GuiNhom_Click(object? sender, EventArgs e)
@@ -327,7 +291,7 @@ namespace ClientForm
             {
                 var message = await ApiClientManager.Api.SendMessageAsync(GlobalRoomId, content);
                 txt_NoiDungNhom.Clear();
-                AddGlobalMessage(message);
+                globalchat.AddMessage(message);
                 globalChatLoaded = true;
             }
             catch (ApiException ex)
@@ -366,23 +330,38 @@ namespace ClientForm
         {
             ChonNutMenu(btn_Chat);
             ChuyenPanelMenu(pnl_Chat);
+            roomListTimer.Start();
+            await TaiDanhSachTroChuyenAsync(showError: false);
+            if (currentPrivateRoomId != null)
+            {
+                privateChatTimer.Start();   // đang mở chat riêng: chỉ polling phòng đó
+                return;
+            }
             if (!globalChatLoaded)
                 await LoadGlobalChatAsync();
             if (globalChatLoaded) globalChatTimer.Start();
         }
 
-        private void btn_Friend_Click(object sender, EventArgs e)
+        private async void btn_Friend_Click(object sender, EventArgs e)
         {
             globalChatTimer.Stop();
+            privateChatTimer.Stop();
+            roomListTimer.Stop();
             ChonNutMenu(btn_Friend);
             ChuyenPanelMenu(pnl_Friend);
             ChuyenPanelBanBe(pnl_DanhSachBan);
             ChonNutBanBe(btn_DanhSachBan);
+            showingSearchResults = false;
+            txt_TimKiemBan.Clear();
+            await TaiDanhSachBanBeAsync();
+            await TaiLoiMoiKetBanAsync();   // cập nhật số lời mời trên nút "Lời Mời"
         }
 
         private async void btn_Setting_Click(object sender, EventArgs e)
         {
             globalChatTimer.Stop();
+            privateChatTimer.Stop();
+            roomListTimer.Stop();
             ChonNutMenu(btn_Setting);
             ChuyenPanelMenu(pnl_Setting);
             ChuyenPanelCaiDat(pnl_TaiKhoan);
@@ -495,16 +474,61 @@ namespace ClientForm
                 var user = profile.User;
 
                 ln_DisplayUsername.Text = user.DisplayName;
-                lb_Username.Text = user.Username;
+                lb_Username.Text = "@" + user.Username;
                 ln_UserEmail.Text = profile.Email;
                 txt_Info.Text = string.IsNullOrWhiteSpace(user.Bio)
                     ? "Chưa có thông tin giới thiệu."
                     : user.Bio;
 
+
+                // Căn giữa lại 2 label sau khi đã load xong dữ liệu, vì AutoSize = true sẽ làm lệch khi độ dài tên thay đổi
+                ln_DisplayUsername.Left = (pnl_TaiKhoan.Width - ln_DisplayUsername.Width) / 2;
+                lb_Username.Left = (pnl_TaiKhoan.Width - lb_Username.Width) / 2;
+                ln_UserEmail.Left = (pnl_TaiKhoan.Width - ln_UserEmail.Width) / 2;
+                Avatar.Left = (pnl_TaiKhoan.Width - Avatar.Width) / 2;
+
                 txt_EditDisplayUser.Text = user.DisplayName;
                 txt_EditUser.Text = user.Username;
                 txt_EditUser.ReadOnly = true;
                 txt_EditInfo.Text = user.Bio ?? "";
+                string displayName;
+                string[] parts = user.DisplayName.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length > 1)
+                    displayName = (parts[0][0].ToString() + parts[^1][0]).ToUpperInvariant();
+                else
+                    displayName = user.DisplayName.Length == 0 ? "?" : user.DisplayName.Substring(0, 1).ToUpperInvariant();
+                var initials = new Label
+                {
+                    Dock = DockStyle.Fill,
+                    Text = displayName,
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(30, 41, 59),
+                    BackColor = Color.Transparent
+                };
+                initials.Click += Avatar_Click;
+                var region = new GraphicsPath();
+                region.AddEllipse(0, 0, Avatar.Size.Width, Avatar.Size.Height);
+                Avatar.Region = new Region(region);
+                Avatar.Controls.Add(initials);
+                if (!string.IsNullOrWhiteSpace(user.AvatarPath))
+                {
+                    try
+                    {
+                        Image? avatarimage = await ApiClientManager.Api.DownloadImageAsync(user.AvatarPath);
+                        if (avatarimage != null)
+                        {
+                            Avatar.Controls.Clear();
+                            Avatar.Image = avatarimage;
+                            Avatar.SizeMode = PictureBoxSizeMode.StretchImage;
+                            Avatar.BackgroundImageLayout = ImageLayout.Zoom;
+                        }
+                    }
+                    catch
+                    {
+                        // Nếu không tải được ảnh đại diện, vẫn hiển thị chữ cái đầu
+                    }
+                }
             }
             catch (ApiException ex)
             {
@@ -530,19 +554,54 @@ namespace ClientForm
 
         private async void btn_Nhom_Click(object sender, EventArgs e)
         {
-            pnl_HoiThoaiCaNhan.Visible = false;
-            pnl_HoiThoaiNhom.Visible = true;
-            btn_Nhom.BackColor = AppColors.Selected;
-            if (!globalChatLoaded)
-                await LoadGlobalChatAsync();
-            if (globalChatLoaded && pnl_Chat.Visible)
-                globalChatTimer.Start();
+            await MoChatTongAsync();   // GiaoDien.NhanTinRieng.cs: đóng chat riêng, mở lại Nhóm chat tổng
         }
 
         //Chức năng đổi email trong giao diện người dùng, chuaw có logic xử lý, chỉ có phần khai báo sự kiện
         private async void btn_DoiEmail_Click(object sender, EventArgs e)
         {
+            string newEmail = txt_EmailMoi.Text.Trim();
+            string password = txt_XacNhanMatKhauDoiEmail.Text;
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                MessageBox.Show("Vui lòng nhập mật khẩu để xác nhận đổi email.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(newEmail))
+            {
+                MessageBox.Show("Vui lòng nhập email mới.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            btn_DoiEmail.Enabled = false;
+            try
+            {
+                await ApiClientManager.Api.ChangeEmailAsync(newEmail, password);
+                MessageBox.Show("Đổi email thành công!", "Zalu", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                txt_EmailMoi.Clear();
+                txt_XacNhanMatKhauDoiEmail.Clear();
+                await LoadAccountProfileAsync();
 
+            }
+            catch (ApiException ex)
+            {
+                string errorMessage = ex.Code switch
+                {
+                    "WRONG_PASSWORD" => "Mật khẩu không đúng.",
+                    "INVALID_EMAIL" => "Email không hợp lệ.",
+                    "Email_EXISTS" => "Email đã được sử dụng.",
+                    "CANNOT_CONNECT" => "Không thể kết nối tới WebService.",
+                    _ => ex.StatusCode == 401 ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : "Không thể đổi email qua WebService."
+                };
+                MessageBox.Show(errorMessage, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Đổi email thất bại.\n" + ex.Message, "Lỗi kết nối", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                btn_DoiEmail.Enabled = true;
+            }
         }
         // Chức năng đổi mật khẩu trong giao diện người dùng, kiểm tra các trường nhập liệu và gọi API để thay đổi mật khẩu.
         private async void btn_DoiMatKhau_Click(object sender, EventArgs e)
@@ -600,29 +659,27 @@ namespace ClientForm
             }
         }
 
-        private void btn_DinhKemNhom_Click(object sender, EventArgs e)
-        {
-
-        }
-
         // Các phương thức xử lý sự kiện click trên các nút menu, chuyển đổi panel và chọn nút tương ứng.
         private void btn_BaoMat_Click(object sender, EventArgs e)
         {
             ChuyenPanelCaiDat(pnl_BaoMat);
             ChonNutCaiDat(btn_BaoMat);
         }
-        private void btn_DanhSachBan_Click(object sender, EventArgs e)
+        private async void btn_DanhSachBan_Click(object sender, EventArgs e)
         {
             ChuyenPanelBanBe(pnl_DanhSachBan);
             ChonNutBanBe(btn_DanhSachBan);
+            showingSearchResults = false;
+            txt_TimKiemBan.Clear();
+            await TaiDanhSachBanBeAsync();
         }
 
-        private void btn_LoiMoiKetBan_Click(object sender, EventArgs e)
+        private async void btn_LoiMoiKetBan_Click(object sender, EventArgs e)
         {
             ChuyenPanelBanBe(pnl_LoiMoiKetBan);
             ChonNutBanBe(btn_LoiMoiKetBan);
+            await TaiLoiMoiKetBanAsync();
         }
-
         // Các phương thức xử lý giao diện người dùng: chọn nút menu, chuyển panel, xử lý sự kiện click, hover, v.v.
 
         // Chuyen đổi màu nền và màu chữ của nút được chọn trong menu chính.
@@ -758,6 +815,92 @@ namespace ClientForm
         private void btn_DoiEmail_MouseLeave(object sender, EventArgs e)
         {
             btn_DoiEmail.BackColor = AppColors.Primary;
+        }
+
+        private async void btn_LuuInfo_Click(object sender, EventArgs e)
+        {
+            string newDisplayName = txt_EditDisplayUser.Text.Trim();
+            string newBio = txt_EditInfo.Text.Trim();
+            if (string.IsNullOrWhiteSpace(newDisplayName))
+            {
+                MessageBox.Show("Tên hiển thị không được để trống.", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            try
+            {
+                await ApiClientManager.Api.UpdateProfileAsync(newDisplayName, newBio);
+                MessageBox.Show("Cập nhật thông tin thành công!", "Zalu", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                await LoadAccountProfileAsync();
+
+            }
+            catch (AggregateException ex) when (ex.InnerException is ApiException apiEx)
+            {
+                string errorMessage = apiEx.Code switch
+                {
+                    "INVALID_BIO" => "Thông tin giới thiệu tối đa 200 ký tự.",
+                    _ => "Không thể cập nhật thông tin qua WebService."
+                };
+                MessageBox.Show(errorMessage, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Cập nhật thông tin thất bại.\n" + ex.Message, "Lỗi kết nối", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void Avatar_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                OpenFileDialog dialog = new OpenFileDialog();
+                dialog.Title = "Chọn ảnh đại diện";
+                dialog.Filter = "Tệp ảnh (*.jpg;*.jpeg;*.png;*.gif)|*.jpg;*.jpeg;*.png;*.gif|Tất cả tệp (*.*)|*.*";
+                dialog.Multiselect = false;
+                var dialogresult = dialog.ShowDialog();
+                if (dialogresult == DialogResult.OK)
+                {
+                    var filePath = dialog.FileName;
+                    FileInfo fileInfo = new FileInfo(filePath);
+                    if (fileInfo.Length > 5 * 1024 * 1024)
+                    {
+                        MessageBox.Show(
+                            "Kích thước ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn 5MB.",
+                            "Đổi ảnh đại diện thất bại",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
+                        return;
+                    }
+                    _ = ApiClientManager.Api.UploadAvatarAsync(filePath).ContinueWith(async task =>
+                    {
+                        if (task.IsFaulted)
+                        {
+                            MessageBox.Show(
+                                "Không thể tải ảnh đại diện lên WebService.\n" + task.Exception?.GetBaseException().Message,
+                                "Lỗi tải ảnh",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Warning);
+                        }
+                        else
+                        {
+                            await LoadAccountProfileAsync();
+                        }
+                    }, TaskScheduler.FromCurrentSynchronizationContext());
+                }
+
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Có lỗi khi đổi ảnh đại diện.\n" + ex.Message,
+                    "Lỗi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+        }
+
+        private async void btn_TaoNhom_Click(object sender, EventArgs e)
+        {
+            await MoFormTaoNhomAsync();
         }
     }
 }

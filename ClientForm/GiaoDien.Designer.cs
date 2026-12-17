@@ -35,16 +35,6 @@
             pnl_Menu = new Panel();
             btn_LogOut = new Button();
             pnl_Chat = new Panel();
-            pnl_HoiThoaiNhom = new Panel();
-            flp_TinNhanNhom = new FlowLayoutPanel();
-            pnl_NhapTinNhanNhom = new Panel();
-            btn_DinhKemNhom = new Button();
-            btn_GuiNhom = new Button();
-            txt_NoiDungNhom = new TextBox();
-            pnl_ChatHeaderNhom = new Panel();
-            lb_TrangThaiOnlineNhom = new Label();
-            lb_TenNhom = new Label();
-            pic_Nhom = new PictureBox();
             pnl_HoiThoaiCaNhan = new Panel();
             flp_TinNhanCaNhan = new FlowLayoutPanel();
             pnl_NhapTinNhan = new Panel();
@@ -56,28 +46,25 @@
             lb_TrangThaiOnline = new Label();
             lb_TenUser = new Label();
             pic_Avatar = new PictureBox();
+            pnl_HoiThoaiNhom = new Panel();
+            flp_TinNhanNhom = new FlowLayoutPanel();
+            pnl_NhapTinNhanNhom = new Panel();
+            btn_DinhKemNhom = new Button();
+            btn_GuiNhom = new Button();
+            txt_NoiDungNhom = new TextBox();
+            pnl_ChatHeaderNhom = new Panel();
+            lb_TrangThaiOnlineNhom = new Label();
+            lb_TenNhom = new Label();
+            pic_Nhom = new PictureBox();
             pnl_List = new Panel();
             flp_DanhSachChat = new FlowLayoutPanel();
             pnl_TimKiem = new Panel();
+            btn_TaoNhom = new Button();
             btn_Nhom = new Button();
             txt_TimKiem = new TextBox();
             pnl_TieuDe = new Panel();
             lb_TieuDe = new Label();
             pnl_Setting = new Panel();
-            pnl_BaoMat = new Panel();
-            btn_DoiEmail = new Button();
-            txt_EmailMoi = new TextBox();
-            lb_EmailMoi = new Label();
-            btn_DoiMatKhau = new Button();
-            txt_XacNhanMatKhau = new TextBox();
-            txt_MatKhauMoi = new TextBox();
-            txt_MatKhauCu = new TextBox();
-            lb_XacNhanMatKhau = new Label();
-            lb_MatKhauMoi = new Label();
-            lb_MatKhauCu = new Label();
-            lb_EditEmail = new Label();
-            lb_EditMatKhau = new Label();
-            lb_BaoMat = new Label();
             pnl_TaiKhoan = new Panel();
             txt_EditInfo = new RichTextBox();
             txt_EditUser = new TextBox();
@@ -92,8 +79,24 @@
             lb_Info = new Label();
             ln_UserEmail = new Label();
             lb_Username = new Label();
-            pictureBox1 = new PictureBox();
+            Avatar = new PictureBox();
             lb_TieuDeTaiKhoan = new Label();
+            pnl_BaoMat = new Panel();
+            txt_XacNhanMatKhauDoiEmail = new TextBox();
+            lb_XacNhanMatKhauDoiEmail = new Label();
+            btn_DoiEmail = new Button();
+            txt_EmailMoi = new TextBox();
+            lb_EmailMoi = new Label();
+            btn_DoiMatKhau = new Button();
+            txt_XacNhanMatKhau = new TextBox();
+            txt_MatKhauMoi = new TextBox();
+            txt_MatKhauCu = new TextBox();
+            lb_XacNhanMatKhau = new Label();
+            lb_MatKhauMoi = new Label();
+            lb_MatKhauCu = new Label();
+            lb_EditEmail = new Label();
+            lb_EditMatKhau = new Label();
+            lb_BaoMat = new Label();
             pnl_DanhMucCaiDat = new Panel();
             lb_MenuCaiDat = new Label();
             btn_BaoMat = new Button();
@@ -113,21 +116,21 @@
             globalChatTimer = new System.Windows.Forms.Timer(components);
             pnl_Menu.SuspendLayout();
             pnl_Chat.SuspendLayout();
-            pnl_HoiThoaiNhom.SuspendLayout();
-            pnl_NhapTinNhanNhom.SuspendLayout();
-            pnl_ChatHeaderNhom.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)pic_Nhom).BeginInit();
             pnl_HoiThoaiCaNhan.SuspendLayout();
             pnl_NhapTinNhan.SuspendLayout();
             pnl_ChatHeaderUser.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)pic_Avatar).BeginInit();
+            pnl_HoiThoaiNhom.SuspendLayout();
+            pnl_NhapTinNhanNhom.SuspendLayout();
+            pnl_ChatHeaderNhom.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)pic_Nhom).BeginInit();
             pnl_List.SuspendLayout();
             pnl_TimKiem.SuspendLayout();
             pnl_TieuDe.SuspendLayout();
             pnl_Setting.SuspendLayout();
-            pnl_BaoMat.SuspendLayout();
             pnl_TaiKhoan.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)pictureBox1).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)Avatar).BeginInit();
+            pnl_BaoMat.SuspendLayout();
             pnl_DanhMucCaiDat.SuspendLayout();
             pnl_Friend.SuspendLayout();
             pnl_DanhSachBan.SuspendLayout();
@@ -212,125 +215,6 @@
             pnl_Chat.Name = "pnl_Chat";
             pnl_Chat.Size = new Size(923, 607);
             pnl_Chat.TabIndex = 6;
-            // 
-            // pnl_HoiThoaiNhom
-            // 
-            pnl_HoiThoaiNhom.BackColor = Color.FromArgb(241, 245, 249);
-            pnl_HoiThoaiNhom.BorderStyle = BorderStyle.FixedSingle;
-            pnl_HoiThoaiNhom.Controls.Add(flp_TinNhanNhom);
-            pnl_HoiThoaiNhom.Controls.Add(pnl_NhapTinNhanNhom);
-            pnl_HoiThoaiNhom.Controls.Add(pnl_ChatHeaderNhom);
-            pnl_HoiThoaiNhom.Dock = DockStyle.Fill;
-            pnl_HoiThoaiNhom.Location = new Point(300, 0);
-            pnl_HoiThoaiNhom.Name = "pnl_HoiThoaiNhom";
-            pnl_HoiThoaiNhom.Size = new Size(623, 607);
-            pnl_HoiThoaiNhom.TabIndex = 10;
-            // 
-            // flp_TinNhanNhom
-            // 
-            flp_TinNhanNhom.AutoScroll = true;
-            flp_TinNhanNhom.Dock = DockStyle.Fill;
-            flp_TinNhanNhom.FlowDirection = FlowDirection.TopDown;
-            flp_TinNhanNhom.Location = new Point(0, 62);
-            flp_TinNhanNhom.Name = "flp_TinNhanNhom";
-            flp_TinNhanNhom.Size = new Size(621, 475);
-            flp_TinNhanNhom.TabIndex = 6;
-            flp_TinNhanNhom.WrapContents = false;
-            flp_TinNhanNhom.SizeChanged += Flp_TinNhanNhom_SizeChanged;
-            // 
-            // pnl_NhapTinNhanNhom
-            // 
-            pnl_NhapTinNhanNhom.BackColor = Color.FromArgb(255, 255, 255);
-            pnl_NhapTinNhanNhom.Controls.Add(btn_DinhKemNhom);
-            pnl_NhapTinNhanNhom.Controls.Add(btn_GuiNhom);
-            pnl_NhapTinNhanNhom.Controls.Add(txt_NoiDungNhom);
-            pnl_NhapTinNhanNhom.Dock = DockStyle.Bottom;
-            pnl_NhapTinNhanNhom.Location = new Point(0, 537);
-            pnl_NhapTinNhanNhom.Name = "pnl_NhapTinNhanNhom";
-            pnl_NhapTinNhanNhom.Size = new Size(621, 68);
-            pnl_NhapTinNhanNhom.TabIndex = 5;
-            // 
-            // btn_DinhKemNhom
-            // 
-            btn_DinhKemNhom.Anchor = AnchorStyles.Left;
-            btn_DinhKemNhom.BackColor = Color.Transparent;
-            btn_DinhKemNhom.FlatAppearance.BorderSize = 0;
-            btn_DinhKemNhom.FlatStyle = FlatStyle.Flat;
-            btn_DinhKemNhom.ForeColor = Color.White;
-            btn_DinhKemNhom.Image = Properties.Resources.paperclip;
-            btn_DinhKemNhom.Location = new Point(5, 11);
-            btn_DinhKemNhom.Name = "btn_DinhKemNhom";
-            btn_DinhKemNhom.Size = new Size(56, 44);
-            btn_DinhKemNhom.TabIndex = 2;
-            btn_DinhKemNhom.UseVisualStyleBackColor = false;
-            btn_DinhKemNhom.Click += btn_DinhKemNhom_Click;
-            // 
-            // btn_GuiNhom
-            // 
-            btn_GuiNhom.Anchor = AnchorStyles.Right;
-            btn_GuiNhom.BackColor = Color.FromArgb(37, 99, 235);
-            btn_GuiNhom.FlatAppearance.BorderSize = 0;
-            btn_GuiNhom.FlatStyle = FlatStyle.Flat;
-            btn_GuiNhom.ForeColor = Color.White;
-            btn_GuiNhom.Image = Properties.Resources.send;
-            btn_GuiNhom.Location = new Point(556, 11);
-            btn_GuiNhom.Name = "btn_GuiNhom";
-            btn_GuiNhom.Size = new Size(54, 44);
-            btn_GuiNhom.TabIndex = 1;
-            btn_GuiNhom.UseVisualStyleBackColor = false;
-            btn_GuiNhom.Click += btn_GuiNhom_Click;
-            // 
-            // txt_NoiDungNhom
-            // 
-            txt_NoiDungNhom.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            txt_NoiDungNhom.Location = new Point(67, 11);
-            txt_NoiDungNhom.Multiline = true;
-            txt_NoiDungNhom.Name = "txt_NoiDungNhom";
-            txt_NoiDungNhom.PlaceholderText = "Nhập tin nhắn. . .";
-            txt_NoiDungNhom.Size = new Size(483, 44);
-            txt_NoiDungNhom.TabIndex = 0;
-            txt_NoiDungNhom.KeyDown += txt_NoiDungNhom_KeyDown;
-            // 
-            // pnl_ChatHeaderNhom
-            // 
-            pnl_ChatHeaderNhom.BackColor = Color.FromArgb(255, 255, 255);
-            pnl_ChatHeaderNhom.Controls.Add(lb_TrangThaiOnlineNhom);
-            pnl_ChatHeaderNhom.Controls.Add(lb_TenNhom);
-            pnl_ChatHeaderNhom.Controls.Add(pic_Nhom);
-            pnl_ChatHeaderNhom.Dock = DockStyle.Top;
-            pnl_ChatHeaderNhom.Location = new Point(0, 0);
-            pnl_ChatHeaderNhom.Name = "pnl_ChatHeaderNhom";
-            pnl_ChatHeaderNhom.Size = new Size(621, 62);
-            pnl_ChatHeaderNhom.TabIndex = 1;
-            // 
-            // lb_TrangThaiOnlineNhom
-            // 
-            lb_TrangThaiOnlineNhom.AutoSize = true;
-            lb_TrangThaiOnlineNhom.ForeColor = Color.FromArgb(22, 163, 74);
-            lb_TrangThaiOnlineNhom.Location = new Point(84, 36);
-            lb_TrangThaiOnlineNhom.Name = "lb_TrangThaiOnlineNhom";
-            lb_TrangThaiOnlineNhom.Size = new Size(83, 15);
-            lb_TrangThaiOnlineNhom.TabIndex = 2;
-            lb_TrangThaiOnlineNhom.Text = "Online/Offline";
-            // 
-            // lb_TenNhom
-            // 
-            lb_TenNhom.AutoSize = true;
-            lb_TenNhom.Font = new Font("Segoe UI", 13F);
-            lb_TenNhom.Location = new Point(84, 8);
-            lb_TenNhom.Name = "lb_TenNhom";
-            lb_TenNhom.Size = new Size(98, 25);
-            lb_TenNhom.TabIndex = 1;
-            lb_TenNhom.Text = "GroupChat";
-            // 
-            // pic_Nhom
-            // 
-            pic_Nhom.BackColor = SystemColors.ActiveCaption;
-            pic_Nhom.Location = new Point(21, 11);
-            pic_Nhom.Name = "pic_Nhom";
-            pic_Nhom.Size = new Size(40, 40);
-            pic_Nhom.TabIndex = 0;
-            pic_Nhom.TabStop = false;
             // 
             // pnl_HoiThoaiCaNhan
             // 
@@ -460,6 +344,124 @@
             pic_Avatar.TabIndex = 0;
             pic_Avatar.TabStop = false;
             // 
+            // pnl_HoiThoaiNhom
+            // 
+            pnl_HoiThoaiNhom.BackColor = Color.FromArgb(241, 245, 249);
+            pnl_HoiThoaiNhom.BorderStyle = BorderStyle.FixedSingle;
+            pnl_HoiThoaiNhom.Controls.Add(flp_TinNhanNhom);
+            pnl_HoiThoaiNhom.Controls.Add(pnl_NhapTinNhanNhom);
+            pnl_HoiThoaiNhom.Controls.Add(pnl_ChatHeaderNhom);
+            pnl_HoiThoaiNhom.Dock = DockStyle.Fill;
+            pnl_HoiThoaiNhom.Location = new Point(300, 0);
+            pnl_HoiThoaiNhom.Name = "pnl_HoiThoaiNhom";
+            pnl_HoiThoaiNhom.Size = new Size(623, 607);
+            pnl_HoiThoaiNhom.TabIndex = 10;
+            // 
+            // flp_TinNhanNhom
+            // 
+            flp_TinNhanNhom.AutoScroll = true;
+            flp_TinNhanNhom.Dock = DockStyle.Fill;
+            flp_TinNhanNhom.FlowDirection = FlowDirection.TopDown;
+            flp_TinNhanNhom.Location = new Point(0, 62);
+            flp_TinNhanNhom.Name = "flp_TinNhanNhom";
+            flp_TinNhanNhom.Size = new Size(621, 475);
+            flp_TinNhanNhom.TabIndex = 6;
+            flp_TinNhanNhom.WrapContents = false;
+            // 
+            // pnl_NhapTinNhanNhom
+            // 
+            pnl_NhapTinNhanNhom.BackColor = Color.FromArgb(255, 255, 255);
+            pnl_NhapTinNhanNhom.Controls.Add(btn_DinhKemNhom);
+            pnl_NhapTinNhanNhom.Controls.Add(btn_GuiNhom);
+            pnl_NhapTinNhanNhom.Controls.Add(txt_NoiDungNhom);
+            pnl_NhapTinNhanNhom.Dock = DockStyle.Bottom;
+            pnl_NhapTinNhanNhom.Location = new Point(0, 537);
+            pnl_NhapTinNhanNhom.Name = "pnl_NhapTinNhanNhom";
+            pnl_NhapTinNhanNhom.Size = new Size(621, 68);
+            pnl_NhapTinNhanNhom.TabIndex = 5;
+            // 
+            // btn_DinhKemNhom
+            // 
+            btn_DinhKemNhom.Anchor = AnchorStyles.Left;
+            btn_DinhKemNhom.BackColor = Color.Transparent;
+            btn_DinhKemNhom.FlatAppearance.BorderSize = 0;
+            btn_DinhKemNhom.FlatStyle = FlatStyle.Flat;
+            btn_DinhKemNhom.ForeColor = Color.White;
+            btn_DinhKemNhom.Image = Properties.Resources.paperclip;
+            btn_DinhKemNhom.Location = new Point(5, 11);
+            btn_DinhKemNhom.Name = "btn_DinhKemNhom";
+            btn_DinhKemNhom.Size = new Size(56, 44);
+            btn_DinhKemNhom.TabIndex = 2;
+            btn_DinhKemNhom.UseVisualStyleBackColor = false;
+            btn_DinhKemNhom.Click += btn_DinhKemNhom_Click;
+            // 
+            // btn_GuiNhom
+            // 
+            btn_GuiNhom.Anchor = AnchorStyles.Right;
+            btn_GuiNhom.BackColor = Color.FromArgb(37, 99, 235);
+            btn_GuiNhom.FlatAppearance.BorderSize = 0;
+            btn_GuiNhom.FlatStyle = FlatStyle.Flat;
+            btn_GuiNhom.ForeColor = Color.White;
+            btn_GuiNhom.Image = Properties.Resources.send;
+            btn_GuiNhom.Location = new Point(556, 11);
+            btn_GuiNhom.Name = "btn_GuiNhom";
+            btn_GuiNhom.Size = new Size(54, 44);
+            btn_GuiNhom.TabIndex = 1;
+            btn_GuiNhom.UseVisualStyleBackColor = false;
+            btn_GuiNhom.Click += btn_GuiNhom_Click;
+            // 
+            // txt_NoiDungNhom
+            // 
+            txt_NoiDungNhom.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            txt_NoiDungNhom.Location = new Point(67, 11);
+            txt_NoiDungNhom.Multiline = true;
+            txt_NoiDungNhom.Name = "txt_NoiDungNhom";
+            txt_NoiDungNhom.PlaceholderText = "Nhập tin nhắn. . .";
+            txt_NoiDungNhom.Size = new Size(483, 44);
+            txt_NoiDungNhom.TabIndex = 0;
+            txt_NoiDungNhom.KeyDown += txt_NoiDungNhom_KeyDown;
+            // 
+            // pnl_ChatHeaderNhom
+            // 
+            pnl_ChatHeaderNhom.BackColor = Color.FromArgb(255, 255, 255);
+            pnl_ChatHeaderNhom.Controls.Add(lb_TrangThaiOnlineNhom);
+            pnl_ChatHeaderNhom.Controls.Add(lb_TenNhom);
+            pnl_ChatHeaderNhom.Controls.Add(pic_Nhom);
+            pnl_ChatHeaderNhom.Dock = DockStyle.Top;
+            pnl_ChatHeaderNhom.Location = new Point(0, 0);
+            pnl_ChatHeaderNhom.Name = "pnl_ChatHeaderNhom";
+            pnl_ChatHeaderNhom.Size = new Size(621, 62);
+            pnl_ChatHeaderNhom.TabIndex = 1;
+            // 
+            // lb_TrangThaiOnlineNhom
+            // 
+            lb_TrangThaiOnlineNhom.AutoSize = true;
+            lb_TrangThaiOnlineNhom.ForeColor = Color.FromArgb(22, 163, 74);
+            lb_TrangThaiOnlineNhom.Location = new Point(84, 36);
+            lb_TrangThaiOnlineNhom.Name = "lb_TrangThaiOnlineNhom";
+            lb_TrangThaiOnlineNhom.Size = new Size(83, 15);
+            lb_TrangThaiOnlineNhom.TabIndex = 2;
+            lb_TrangThaiOnlineNhom.Text = "Online/Offline";
+            // 
+            // lb_TenNhom
+            // 
+            lb_TenNhom.AutoSize = true;
+            lb_TenNhom.Font = new Font("Segoe UI", 13F);
+            lb_TenNhom.Location = new Point(84, 8);
+            lb_TenNhom.Name = "lb_TenNhom";
+            lb_TenNhom.Size = new Size(98, 25);
+            lb_TenNhom.TabIndex = 1;
+            lb_TenNhom.Text = "GroupChat";
+            // 
+            // pic_Nhom
+            // 
+            pic_Nhom.BackColor = SystemColors.ActiveCaption;
+            pic_Nhom.Location = new Point(21, 11);
+            pic_Nhom.Name = "pic_Nhom";
+            pic_Nhom.Size = new Size(40, 40);
+            pic_Nhom.TabIndex = 0;
+            pic_Nhom.TabStop = false;
+            // 
             // pnl_List
             // 
             pnl_List.BackColor = Color.FromArgb(255, 255, 255);
@@ -486,6 +488,7 @@
             // 
             // pnl_TimKiem
             // 
+            pnl_TimKiem.Controls.Add(btn_TaoNhom);
             pnl_TimKiem.Controls.Add(btn_Nhom);
             pnl_TimKiem.Controls.Add(txt_TimKiem);
             pnl_TimKiem.Dock = DockStyle.Top;
@@ -494,6 +497,22 @@
             pnl_TimKiem.Name = "pnl_TimKiem";
             pnl_TimKiem.Size = new Size(298, 83);
             pnl_TimKiem.TabIndex = 1;
+            // 
+            // btn_TaoNhom
+            // 
+            btn_TaoNhom.Anchor = AnchorStyles.Right;
+            btn_TaoNhom.BackColor = Color.FromArgb(37, 99, 235);
+            btn_TaoNhom.FlatAppearance.BorderSize = 0;
+            btn_TaoNhom.FlatStyle = FlatStyle.Flat;
+            btn_TaoNhom.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            btn_TaoNhom.ForeColor = Color.White;
+            btn_TaoNhom.Location = new Point(181, 39);
+            btn_TaoNhom.Name = "btn_TaoNhom";
+            btn_TaoNhom.Size = new Size(105, 39);
+            btn_TaoNhom.TabIndex = 2;
+            btn_TaoNhom.Text = "Tạo Nhóm";
+            btn_TaoNhom.UseVisualStyleBackColor = false;
+            btn_TaoNhom.Click += btn_TaoNhom_Click;
             // 
             // btn_Nhom
             // 
@@ -544,8 +563,8 @@
             // pnl_Setting
             // 
             pnl_Setting.BackColor = Color.FromArgb(241, 245, 249);
-            pnl_Setting.Controls.Add(pnl_BaoMat);
             pnl_Setting.Controls.Add(pnl_TaiKhoan);
+            pnl_Setting.Controls.Add(pnl_BaoMat);
             pnl_Setting.Controls.Add(pnl_DanhMucCaiDat);
             pnl_Setting.Dock = DockStyle.Fill;
             pnl_Setting.Location = new Point(125, 0);
@@ -553,10 +572,195 @@
             pnl_Setting.Size = new Size(923, 607);
             pnl_Setting.TabIndex = 7;
             // 
+            // pnl_TaiKhoan
+            // 
+            pnl_TaiKhoan.BackColor = Color.White;
+            pnl_TaiKhoan.BorderStyle = BorderStyle.FixedSingle;
+            pnl_TaiKhoan.Controls.Add(txt_EditInfo);
+            pnl_TaiKhoan.Controls.Add(txt_EditUser);
+            pnl_TaiKhoan.Controls.Add(txt_EditDisplayUser);
+            pnl_TaiKhoan.Controls.Add(lb_EditInfo);
+            pnl_TaiKhoan.Controls.Add(lb_EditUser);
+            pnl_TaiKhoan.Controls.Add(lb_EditDisplayUser);
+            pnl_TaiKhoan.Controls.Add(lb_ThongTinCaNhan);
+            pnl_TaiKhoan.Controls.Add(btn_LuuInfo);
+            pnl_TaiKhoan.Controls.Add(txt_Info);
+            pnl_TaiKhoan.Controls.Add(ln_DisplayUsername);
+            pnl_TaiKhoan.Controls.Add(lb_Info);
+            pnl_TaiKhoan.Controls.Add(ln_UserEmail);
+            pnl_TaiKhoan.Controls.Add(lb_Username);
+            pnl_TaiKhoan.Controls.Add(Avatar);
+            pnl_TaiKhoan.Controls.Add(lb_TieuDeTaiKhoan);
+            pnl_TaiKhoan.Dock = DockStyle.Fill;
+            pnl_TaiKhoan.Location = new Point(144, 0);
+            pnl_TaiKhoan.Name = "pnl_TaiKhoan";
+            pnl_TaiKhoan.Size = new Size(779, 607);
+            pnl_TaiKhoan.TabIndex = 1;
+            // 
+            // txt_EditInfo
+            // 
+            txt_EditInfo.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txt_EditInfo.Font = new Font("Segoe UI", 12F);
+            txt_EditInfo.Location = new Point(240, 461);
+            txt_EditInfo.Name = "txt_EditInfo";
+            txt_EditInfo.Size = new Size(494, 50);
+            txt_EditInfo.TabIndex = 16;
+            txt_EditInfo.Text = "";
+            // 
+            // txt_EditUser
+            // 
+            txt_EditUser.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txt_EditUser.Font = new Font("Segoe UI", 12F);
+            txt_EditUser.Location = new Point(240, 420);
+            txt_EditUser.Name = "txt_EditUser";
+            txt_EditUser.Size = new Size(494, 29);
+            txt_EditUser.TabIndex = 15;
+            // 
+            // txt_EditDisplayUser
+            // 
+            txt_EditDisplayUser.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txt_EditDisplayUser.Font = new Font("Segoe UI", 12F);
+            txt_EditDisplayUser.Location = new Point(240, 376);
+            txt_EditDisplayUser.Name = "txt_EditDisplayUser";
+            txt_EditDisplayUser.Size = new Size(494, 29);
+            txt_EditDisplayUser.TabIndex = 14;
+            // 
+            // lb_EditInfo
+            // 
+            lb_EditInfo.AutoSize = true;
+            lb_EditInfo.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            lb_EditInfo.Location = new Point(40, 459);
+            lb_EditInfo.Name = "lb_EditInfo";
+            lb_EditInfo.Size = new Size(162, 21);
+            lb_EditInfo.TabIndex = 13;
+            lb_EditInfo.Text = "Thông tin giới thiệu";
+            // 
+            // lb_EditUser
+            // 
+            lb_EditUser.AutoSize = true;
+            lb_EditUser.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            lb_EditUser.Location = new Point(40, 418);
+            lb_EditUser.Name = "lb_EditUser";
+            lb_EditUser.Size = new Size(131, 21);
+            lb_EditUser.TabIndex = 12;
+            lb_EditUser.Text = "Tên người dùng";
+            // 
+            // lb_EditDisplayUser
+            // 
+            lb_EditDisplayUser.AutoSize = true;
+            lb_EditDisplayUser.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            lb_EditDisplayUser.Location = new Point(40, 374);
+            lb_EditDisplayUser.Name = "lb_EditDisplayUser";
+            lb_EditDisplayUser.Size = new Size(100, 21);
+            lb_EditDisplayUser.TabIndex = 11;
+            lb_EditDisplayUser.Text = "Tên hiển thị";
+            // 
+            // lb_ThongTinCaNhan
+            // 
+            lb_ThongTinCaNhan.AutoSize = true;
+            lb_ThongTinCaNhan.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
+            lb_ThongTinCaNhan.Location = new Point(21, 319);
+            lb_ThongTinCaNhan.Name = "lb_ThongTinCaNhan";
+            lb_ThongTinCaNhan.Size = new Size(173, 25);
+            lb_ThongTinCaNhan.TabIndex = 10;
+            lb_ThongTinCaNhan.Text = "Thông tin cá nhân";
+            // 
+            // btn_LuuInfo
+            // 
+            btn_LuuInfo.Anchor = AnchorStyles.Top;
+            btn_LuuInfo.BackColor = Color.FromArgb(37, 99, 235);
+            btn_LuuInfo.Font = new Font("Segoe UI", 15F, FontStyle.Bold);
+            btn_LuuInfo.Location = new Point(148, 540);
+            btn_LuuInfo.Name = "btn_LuuInfo";
+            btn_LuuInfo.Size = new Size(494, 36);
+            btn_LuuInfo.TabIndex = 9;
+            btn_LuuInfo.Text = "LƯU THAY ĐỔI";
+            btn_LuuInfo.UseVisualStyleBackColor = true;
+            btn_LuuInfo.Click += btn_LuuInfo_Click;
+            // 
+            // txt_Info
+            // 
+            txt_Info.Anchor = AnchorStyles.Top;
+            txt_Info.Location = new Point(148, 266);
+            txt_Info.Name = "txt_Info";
+            txt_Info.ReadOnly = true;
+            txt_Info.Size = new Size(494, 50);
+            txt_Info.TabIndex = 8;
+            txt_Info.Text = "";
+            // 
+            // ln_DisplayUsername
+            // 
+            ln_DisplayUsername.Anchor = AnchorStyles.Top;
+            ln_DisplayUsername.AutoSize = true;
+            ln_DisplayUsername.Font = new Font("Segoe UI", 17F, FontStyle.Bold);
+            ln_DisplayUsername.Location = new Point(294, 151);
+            ln_DisplayUsername.Name = "ln_DisplayUsername";
+            ln_DisplayUsername.Size = new Size(231, 31);
+            ln_DisplayUsername.TabIndex = 7;
+            ln_DisplayUsername.Text = "DISPLAYUSERNAME";
+            // 
+            // lb_Info
+            // 
+            lb_Info.Anchor = AnchorStyles.Top;
+            lb_Info.AutoSize = true;
+            lb_Info.Font = new Font("Segoe UI", 17F);
+            lb_Info.Location = new Point(294, 232);
+            lb_Info.Name = "lb_Info";
+            lb_Info.Size = new Size(226, 31);
+            lb_Info.TabIndex = 6;
+            lb_Info.Text = "Thông Tin Giới Thiệu";
+            // 
+            // ln_UserEmail
+            // 
+            ln_UserEmail.Anchor = AnchorStyles.Top;
+            ln_UserEmail.AutoSize = true;
+            ln_UserEmail.Font = new Font("Segoe UI", 13F);
+            ln_UserEmail.Location = new Point(330, 207);
+            ln_UserEmail.Name = "ln_UserEmail";
+            ln_UserEmail.Size = new Size(147, 25);
+            ln_UserEmail.TabIndex = 5;
+            ln_UserEmail.Text = "User@gmail.com";
+            // 
+            // lb_Username
+            // 
+            lb_Username.Anchor = AnchorStyles.Top;
+            lb_Username.AutoSize = true;
+            lb_Username.Font = new Font("Segoe UI", 13F);
+            lb_Username.Location = new Point(353, 182);
+            lb_Username.Name = "lb_Username";
+            lb_Username.Size = new Size(104, 25);
+            lb_Username.TabIndex = 4;
+            lb_Username.Text = "USERNAME";
+            // 
+            // Avatar
+            // 
+            Avatar.Anchor = AnchorStyles.Top;
+            Avatar.BackColor = SystemColors.ActiveCaption;
+            Avatar.Location = new Point(353, 68);
+            Avatar.Name = "Avatar";
+            Avatar.Size = new Size(70, 70);
+            Avatar.SizeMode = PictureBoxSizeMode.StretchImage;
+            Avatar.TabIndex = 3;
+            Avatar.TabStop = false;
+            Avatar.Click += Avatar_Click;
+            // 
+            // lb_TieuDeTaiKhoan
+            // 
+            lb_TieuDeTaiKhoan.AutoSize = true;
+            lb_TieuDeTaiKhoan.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
+            lb_TieuDeTaiKhoan.ForeColor = Color.FromArgb(15, 23, 42);
+            lb_TieuDeTaiKhoan.Location = new Point(21, 23);
+            lb_TieuDeTaiKhoan.Name = "lb_TieuDeTaiKhoan";
+            lb_TieuDeTaiKhoan.Size = new Size(165, 37);
+            lb_TieuDeTaiKhoan.TabIndex = 0;
+            lb_TieuDeTaiKhoan.Text = "TÀI KHOẢN";
+            // 
             // pnl_BaoMat
             // 
             pnl_BaoMat.BackColor = Color.White;
             pnl_BaoMat.BorderStyle = BorderStyle.FixedSingle;
+            pnl_BaoMat.Controls.Add(txt_XacNhanMatKhauDoiEmail);
+            pnl_BaoMat.Controls.Add(lb_XacNhanMatKhauDoiEmail);
             pnl_BaoMat.Controls.Add(btn_DoiEmail);
             pnl_BaoMat.Controls.Add(txt_EmailMoi);
             pnl_BaoMat.Controls.Add(lb_EmailMoi);
@@ -576,6 +780,24 @@
             pnl_BaoMat.Size = new Size(779, 607);
             pnl_BaoMat.TabIndex = 10;
             // 
+            // txt_XacNhanMatKhauDoiEmail
+            // 
+            txt_XacNhanMatKhauDoiEmail.Font = new Font("Segoe UI", 12F);
+            txt_XacNhanMatKhauDoiEmail.Location = new Point(295, 440);
+            txt_XacNhanMatKhauDoiEmail.Name = "txt_XacNhanMatKhauDoiEmail";
+            txt_XacNhanMatKhauDoiEmail.Size = new Size(314, 29);
+            txt_XacNhanMatKhauDoiEmail.TabIndex = 14;
+            // 
+            // lb_XacNhanMatKhauDoiEmail
+            // 
+            lb_XacNhanMatKhauDoiEmail.AutoSize = true;
+            lb_XacNhanMatKhauDoiEmail.Font = new Font("Segoe UI", 12F);
+            lb_XacNhanMatKhauDoiEmail.Location = new Point(77, 443);
+            lb_XacNhanMatKhauDoiEmail.Name = "lb_XacNhanMatKhauDoiEmail";
+            lb_XacNhanMatKhauDoiEmail.Size = new Size(141, 21);
+            lb_XacNhanMatKhauDoiEmail.TabIndex = 13;
+            lb_XacNhanMatKhauDoiEmail.Text = "xác nhận Mật Khẩu";
+            // 
             // btn_DoiEmail
             // 
             btn_DoiEmail.BackColor = Color.FromArgb(37, 99, 235);
@@ -583,7 +805,7 @@
             btn_DoiEmail.FlatStyle = FlatStyle.Flat;
             btn_DoiEmail.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
             btn_DoiEmail.ForeColor = Color.White;
-            btn_DoiEmail.Location = new Point(78, 461);
+            btn_DoiEmail.Location = new Point(78, 495);
             btn_DoiEmail.Name = "btn_DoiEmail";
             btn_DoiEmail.Size = new Size(175, 39);
             btn_DoiEmail.TabIndex = 12;
@@ -596,7 +818,7 @@
             // txt_EmailMoi
             // 
             txt_EmailMoi.Font = new Font("Segoe UI", 12F);
-            txt_EmailMoi.Location = new Point(296, 394);
+            txt_EmailMoi.Location = new Point(296, 376);
             txt_EmailMoi.Name = "txt_EmailMoi";
             txt_EmailMoi.Size = new Size(314, 29);
             txt_EmailMoi.TabIndex = 11;
@@ -605,7 +827,7 @@
             // 
             lb_EmailMoi.AutoSize = true;
             lb_EmailMoi.Font = new Font("Segoe UI", 12F);
-            lb_EmailMoi.Location = new Point(78, 397);
+            lb_EmailMoi.Location = new Point(78, 379);
             lb_EmailMoi.Name = "lb_EmailMoi";
             lb_EmailMoi.Size = new Size(80, 21);
             lb_EmailMoi.TabIndex = 10;
@@ -712,186 +934,6 @@
             lb_BaoMat.TabIndex = 0;
             lb_BaoMat.Text = "BẢO MẬT";
             // 
-            // pnl_TaiKhoan
-            // 
-            pnl_TaiKhoan.BackColor = Color.White;
-            pnl_TaiKhoan.BorderStyle = BorderStyle.FixedSingle;
-            pnl_TaiKhoan.Controls.Add(txt_EditInfo);
-            pnl_TaiKhoan.Controls.Add(txt_EditUser);
-            pnl_TaiKhoan.Controls.Add(txt_EditDisplayUser);
-            pnl_TaiKhoan.Controls.Add(lb_EditInfo);
-            pnl_TaiKhoan.Controls.Add(lb_EditUser);
-            pnl_TaiKhoan.Controls.Add(lb_EditDisplayUser);
-            pnl_TaiKhoan.Controls.Add(lb_ThongTinCaNhan);
-            pnl_TaiKhoan.Controls.Add(btn_LuuInfo);
-            pnl_TaiKhoan.Controls.Add(txt_Info);
-            pnl_TaiKhoan.Controls.Add(ln_DisplayUsername);
-            pnl_TaiKhoan.Controls.Add(lb_Info);
-            pnl_TaiKhoan.Controls.Add(ln_UserEmail);
-            pnl_TaiKhoan.Controls.Add(lb_Username);
-            pnl_TaiKhoan.Controls.Add(pictureBox1);
-            pnl_TaiKhoan.Controls.Add(lb_TieuDeTaiKhoan);
-            pnl_TaiKhoan.Dock = DockStyle.Fill;
-            pnl_TaiKhoan.Location = new Point(144, 0);
-            pnl_TaiKhoan.Name = "pnl_TaiKhoan";
-            pnl_TaiKhoan.Size = new Size(779, 607);
-            pnl_TaiKhoan.TabIndex = 1;
-            // 
-            // txt_EditInfo
-            // 
-            txt_EditInfo.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txt_EditInfo.Font = new Font("Segoe UI", 12F);
-            txt_EditInfo.Location = new Point(240, 461);
-            txt_EditInfo.Name = "txt_EditInfo";
-            txt_EditInfo.Size = new Size(494, 50);
-            txt_EditInfo.TabIndex = 16;
-            txt_EditInfo.Text = "";
-            // 
-            // txt_EditUser
-            // 
-            txt_EditUser.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txt_EditUser.Font = new Font("Segoe UI", 12F);
-            txt_EditUser.Location = new Point(240, 420);
-            txt_EditUser.Name = "txt_EditUser";
-            txt_EditUser.Size = new Size(494, 29);
-            txt_EditUser.TabIndex = 15;
-            // 
-            // txt_EditDisplayUser
-            // 
-            txt_EditDisplayUser.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txt_EditDisplayUser.Font = new Font("Segoe UI", 12F);
-            txt_EditDisplayUser.Location = new Point(240, 376);
-            txt_EditDisplayUser.Name = "txt_EditDisplayUser";
-            txt_EditDisplayUser.Size = new Size(494, 29);
-            txt_EditDisplayUser.TabIndex = 14;
-            // 
-            // lb_EditInfo
-            // 
-            lb_EditInfo.AutoSize = true;
-            lb_EditInfo.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            lb_EditInfo.Location = new Point(40, 459);
-            lb_EditInfo.Name = "lb_EditInfo";
-            lb_EditInfo.Size = new Size(162, 21);
-            lb_EditInfo.TabIndex = 13;
-            lb_EditInfo.Text = "Thông tin giới thiệu";
-            // 
-            // lb_EditUser
-            // 
-            lb_EditUser.AutoSize = true;
-            lb_EditUser.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            lb_EditUser.Location = new Point(40, 418);
-            lb_EditUser.Name = "lb_EditUser";
-            lb_EditUser.Size = new Size(131, 21);
-            lb_EditUser.TabIndex = 12;
-            lb_EditUser.Text = "Tên người dùng";
-            // 
-            // lb_EditDisplayUser
-            // 
-            lb_EditDisplayUser.AutoSize = true;
-            lb_EditDisplayUser.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            lb_EditDisplayUser.Location = new Point(40, 374);
-            lb_EditDisplayUser.Name = "lb_EditDisplayUser";
-            lb_EditDisplayUser.Size = new Size(100, 21);
-            lb_EditDisplayUser.TabIndex = 11;
-            lb_EditDisplayUser.Text = "Tên hiển thị";
-            // 
-            // lb_ThongTinCaNhan
-            // 
-            lb_ThongTinCaNhan.AutoSize = true;
-            lb_ThongTinCaNhan.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
-            lb_ThongTinCaNhan.Location = new Point(21, 319);
-            lb_ThongTinCaNhan.Name = "lb_ThongTinCaNhan";
-            lb_ThongTinCaNhan.Size = new Size(173, 25);
-            lb_ThongTinCaNhan.TabIndex = 10;
-            lb_ThongTinCaNhan.Text = "Thông tin cá nhân";
-            // 
-            // btn_LuuInfo
-            // 
-            btn_LuuInfo.Anchor = AnchorStyles.Top;
-            btn_LuuInfo.BackColor = Color.FromArgb(37, 99, 235);
-            btn_LuuInfo.Font = new Font("Segoe UI", 15F, FontStyle.Bold);
-            btn_LuuInfo.Location = new Point(149, 540);
-            btn_LuuInfo.Name = "btn_LuuInfo";
-            btn_LuuInfo.Size = new Size(494, 36);
-            btn_LuuInfo.TabIndex = 9;
-            btn_LuuInfo.Text = "LƯU THAY ĐỔI";
-            btn_LuuInfo.UseVisualStyleBackColor = true;
-            // 
-            // txt_Info
-            // 
-            txt_Info.Anchor = AnchorStyles.Top;
-            txt_Info.Location = new Point(149, 266);
-            txt_Info.Name = "txt_Info";
-            txt_Info.ReadOnly = true;
-            txt_Info.Size = new Size(494, 50);
-            txt_Info.TabIndex = 8;
-            txt_Info.Text = "";
-            // 
-            // ln_DisplayUsername
-            // 
-            ln_DisplayUsername.Anchor = AnchorStyles.Top;
-            ln_DisplayUsername.AutoSize = true;
-            ln_DisplayUsername.Font = new Font("Segoe UI", 17F, FontStyle.Bold);
-            ln_DisplayUsername.Location = new Point(295, 151);
-            ln_DisplayUsername.Name = "ln_DisplayUsername";
-            ln_DisplayUsername.Size = new Size(231, 31);
-            ln_DisplayUsername.TabIndex = 7;
-            ln_DisplayUsername.Text = "DISPLAYUSERNAME";
-            // 
-            // lb_Info
-            // 
-            lb_Info.Anchor = AnchorStyles.Top;
-            lb_Info.AutoSize = true;
-            lb_Info.Font = new Font("Segoe UI", 17F);
-            lb_Info.Location = new Point(295, 232);
-            lb_Info.Name = "lb_Info";
-            lb_Info.Size = new Size(226, 31);
-            lb_Info.TabIndex = 6;
-            lb_Info.Text = "Thông Tin Giới Thiệu";
-            // 
-            // ln_UserEmail
-            // 
-            ln_UserEmail.Anchor = AnchorStyles.Top;
-            ln_UserEmail.AutoSize = true;
-            ln_UserEmail.Font = new Font("Segoe UI", 13F);
-            ln_UserEmail.Location = new Point(331, 207);
-            ln_UserEmail.Name = "ln_UserEmail";
-            ln_UserEmail.Size = new Size(147, 25);
-            ln_UserEmail.TabIndex = 5;
-            ln_UserEmail.Text = "User@gmail.com";
-            // 
-            // lb_Username
-            // 
-            lb_Username.Anchor = AnchorStyles.Top;
-            lb_Username.AutoSize = true;
-            lb_Username.Font = new Font("Segoe UI", 13F);
-            lb_Username.Location = new Point(354, 182);
-            lb_Username.Name = "lb_Username";
-            lb_Username.Size = new Size(104, 25);
-            lb_Username.TabIndex = 4;
-            lb_Username.Text = "USERNAME";
-            // 
-            // pictureBox1
-            // 
-            pictureBox1.Anchor = AnchorStyles.Top;
-            pictureBox1.BackColor = SystemColors.ActiveCaption;
-            pictureBox1.Location = new Point(372, 68);
-            pictureBox1.Name = "pictureBox1";
-            pictureBox1.Size = new Size(70, 70);
-            pictureBox1.TabIndex = 3;
-            pictureBox1.TabStop = false;
-            // 
-            // lb_TieuDeTaiKhoan
-            // 
-            lb_TieuDeTaiKhoan.AutoSize = true;
-            lb_TieuDeTaiKhoan.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
-            lb_TieuDeTaiKhoan.ForeColor = Color.FromArgb(15, 23, 42);
-            lb_TieuDeTaiKhoan.Location = new Point(21, 23);
-            lb_TieuDeTaiKhoan.Name = "lb_TieuDeTaiKhoan";
-            lb_TieuDeTaiKhoan.Size = new Size(165, 37);
-            lb_TieuDeTaiKhoan.TabIndex = 0;
-            lb_TieuDeTaiKhoan.Text = "TÀI KHOẢN";
-            // 
             // pnl_DanhMucCaiDat
             // 
             pnl_DanhMucCaiDat.BackColor = Color.FromArgb(255, 255, 255);
@@ -988,6 +1030,7 @@
             txt_TimKiemBan.PlaceholderText = "Tìm kiếm bạn bè";
             txt_TimKiemBan.Size = new Size(880, 36);
             txt_TimKiemBan.TabIndex = 0;
+            txt_TimKiemBan.TextChanged += txt_TimKiemBan_TextChanged;
             // 
             // pnl_LoiMoiKetBan
             // 
@@ -1091,29 +1134,29 @@
             Shown += GiaoDien_Shown;
             pnl_Menu.ResumeLayout(false);
             pnl_Chat.ResumeLayout(false);
-            pnl_HoiThoaiNhom.ResumeLayout(false);
-            pnl_NhapTinNhanNhom.ResumeLayout(false);
-            pnl_NhapTinNhanNhom.PerformLayout();
-            pnl_ChatHeaderNhom.ResumeLayout(false);
-            pnl_ChatHeaderNhom.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)pic_Nhom).EndInit();
             pnl_HoiThoaiCaNhan.ResumeLayout(false);
             pnl_NhapTinNhan.ResumeLayout(false);
             pnl_NhapTinNhan.PerformLayout();
             pnl_ChatHeaderUser.ResumeLayout(false);
             pnl_ChatHeaderUser.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)pic_Avatar).EndInit();
+            pnl_HoiThoaiNhom.ResumeLayout(false);
+            pnl_NhapTinNhanNhom.ResumeLayout(false);
+            pnl_NhapTinNhanNhom.PerformLayout();
+            pnl_ChatHeaderNhom.ResumeLayout(false);
+            pnl_ChatHeaderNhom.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)pic_Nhom).EndInit();
             pnl_List.ResumeLayout(false);
             pnl_TimKiem.ResumeLayout(false);
             pnl_TimKiem.PerformLayout();
             pnl_TieuDe.ResumeLayout(false);
             pnl_TieuDe.PerformLayout();
             pnl_Setting.ResumeLayout(false);
-            pnl_BaoMat.ResumeLayout(false);
-            pnl_BaoMat.PerformLayout();
             pnl_TaiKhoan.ResumeLayout(false);
             pnl_TaiKhoan.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)pictureBox1).EndInit();
+            ((System.ComponentModel.ISupportInitialize)Avatar).EndInit();
+            pnl_BaoMat.ResumeLayout(false);
+            pnl_BaoMat.PerformLayout();
             pnl_DanhMucCaiDat.ResumeLayout(false);
             pnl_DanhMucCaiDat.PerformLayout();
             pnl_Friend.ResumeLayout(false);
@@ -1161,7 +1204,7 @@
         private Label lb_TieuDeTaiKhoan;
         private Label ln_UserEmail;
         private Label lb_Username;
-        private PictureBox pictureBox1;
+        private PictureBox Avatar;
         private Label ln_DisplayUsername;
         private Label lb_Info;
         private RichTextBox txt_Info;
@@ -1210,5 +1253,8 @@
         private FlowLayoutPanel flp_TinNhanNhom;
         private Button btn_Nhom;
         private System.Windows.Forms.Timer globalChatTimer;
+        private TextBox txt_XacNhanMatKhauDoiEmail;
+        private Label lb_XacNhanMatKhauDoiEmail;
+        private Button btn_TaoNhom;
     }
 }

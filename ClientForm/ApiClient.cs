@@ -65,7 +65,8 @@ namespace ChatappZalu
         public string? Username { get; private set; }
         public string? DisplayName { get; private set; }
 
-        public ApiClient(string baseUrl = "http://127.0.0.1:5000")
+        public ApiClient(string baseUrl = "http://127.0.0.1:5000")//để cái này nếu muốn tự test trên máy, xuống chỉnh public static ApiClient Api { get; } theo tương ứng
+        //public ApiClient(string baseUrl = "https://peterson-statistics-maximum-notified.trycloudflare.com") //để cái này để kết nối bằng cloundflare tunnel
         {
             BaseUrl = baseUrl.TrimEnd('/');
             http = new HttpClient { BaseAddress = new Uri(BaseUrl + "/"), Timeout = TimeSpan.FromSeconds(15) };
@@ -80,6 +81,11 @@ namespace ChatappZalu
             using var stream = new MemoryStream(bytes);
             using var source = Image.FromStream(stream);
             return new Bitmap(source);
+        }
+
+        public async Task<byte[]> DownloadFileAsync(string relativePath)
+        {
+            return await http.GetByteArrayAsync(FileUrl(relativePath));
         }
 
         // ================================================================ tài khoản
@@ -145,6 +151,9 @@ namespace ChatappZalu
         public Task<List<SearchResultDto>> SearchUsersAsync(string keyword) =>
             SendAsync<List<SearchResultDto>>(HttpMethod.Get, "api/users/search?q=" + Uri.EscapeDataString(keyword));
 
+        public Task<UserDto> GetUserByUsernameAsync(string username) =>//tìm bạn bè
+            SendAsync<UserDto>(HttpMethod.Get, "api/users/" + Uri.EscapeDataString(username));
+
         // ================================================================ bạn bè
 
         public Task<List<UserDto>> GetFriendsAsync() => SendAsync<List<UserDto>>(HttpMethod.Get, "api/friends");
@@ -182,10 +191,15 @@ namespace ChatappZalu
         public Task<RoomDetailDto> AddMemberAsync(string roomId, string username) =>
             SendAsync<RoomDetailDto>(HttpMethod.Post, $"api/rooms/{roomId}/members", new { username });
 
+        public Task<RoomDetailDto> UploadRoomAvatarAsync(string roomId, string imagePath) =>
+            UploadAsync<RoomDetailDto>($"api/rooms/{roomId}/avatar", imagePath, null);
+
         public Task<RoomDetailDto> RemoveMemberAsync(string roomId, string username) =>
             SendAsync<RoomDetailDto>(HttpMethod.Delete, $"api/rooms/{roomId}/members/{Uri.EscapeDataString(username)}");
 
         public Task<ResultDto> LeaveGroupAsync(string roomId) => SendAsync<ResultDto>(HttpMethod.Post, $"api/rooms/{roomId}/leave");
+
+        public Task<ResultDto> DeleteGroupAsync(string roomId) => SendAsync<ResultDto>(HttpMethod.Delete, $"api/rooms/{roomId}");
 
         // ================================================================ tin nhắn
 
@@ -283,6 +297,7 @@ namespace ChatappZalu
     /// <summary>Một ApiClient dùng chung cho mọi Form (giống ChatClientManager).</summary>
     internal static class ApiClientManager
     {
-        public static ApiClient Api { get; } = new ApiClient("http://127.0.0.1:5000");
+        public static ApiClient Api { get; } = new ApiClient("http://127.0.0.1:5000"); //để cái này nếu muốn tự test trên máy
+        //public static ApiClient Api { get; } = new ApiClient("https://peterson-statistics-maximum-notified.trycloudflare.com"); //để cái này để kết nối qua cloundflare tunnel
     }
 }

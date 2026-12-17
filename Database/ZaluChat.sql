@@ -128,3 +128,4 @@ GO
 -- SELECT Username, Email, DisplayName, LastSeen FROM Users;
 -- SELECT * FROM ChatRooms;
 -- SELECT TOP 20 * FROM Messages ORDER BY MessageId DESC;
+-- SELECT * FROM Messages

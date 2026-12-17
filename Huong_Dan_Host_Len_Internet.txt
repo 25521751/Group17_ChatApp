@@ -1,0 +1,26 @@
+hướng dẫn bật zalu mà người khác truy cập không cần chung wifi bằng cloundflare:
+
+link cloundflare: https://dash.cloudflare.com/
+
+b1: Lên cloundflare, vào Networking -> Tunnel rồi tạo tunnel (nó hướng dẫn gì thì theo nó) link để xem: https://www.youtube.com/watch?v=NU2c477Z4no
+Tại tab tunnel, chọn Routes -> add Route -> Published application -> Service url ghi localhost:5000 -> Domain từ từ điền
+
+
+
+b2: bật cmd quyền admin, chạy cloudflared tunnel --url http://localhost:5000
+b3: Lấy link, nó nằm ở đây:
+
+ +--------------------------------------------------------------------------------------------+
+|  Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):  |
+|  https://peterson-statistics-maximum-notified.trycloudflare.com                            |
++--------------------------------------------------------------------------------------------+
+ (Đây là URL Quick Tunnel tạm thời, URL hoạt động khi cloudflared tunnel --url http://localhost:5000 còn chạy. Đóng cửa sổ CMD hoặc dừng lệnh thì URL ngừng hoạt động. Muốn chạy thì làm lại bước 2.)
+
+
+b4: trở lại khúc nhập domain ở bước 1, paste cái link đó vào -> add route
+
+b5: vào ApiClient.cs để chỉnh hàm public ApiClient và public static ApiClient Api { get; }
+
+b6: Chạy như bình thường.
+
+bonus. Nếu đã thiết lập xong và muốn chạy lại thì chỉ cần Networking -> Tunnel -> route -> edit route cũ -> nhập lại link mới từ bước 3
