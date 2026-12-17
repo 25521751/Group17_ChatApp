@@ -9,7 +9,9 @@ namespace WebService.Controllers;
 [Route("api/users")]
 public class UsersController : ApiControllerBase
 {
-    public UsersController(Db db) : base(db) { }
+    private readonly SecurityLog _security;
+
+    public UsersController(Db db, SecurityLog security) : base(db) => _security = security;
 
     private UserDto GetUser(string username) =>
         Db.QueryFirst($"SELECT {Sql.UserColumns} FROM Users u WHERE u.Username = @username", new { username }, UserDto.Map)
@@ -45,11 +47,15 @@ public class UsersController : ApiControllerBase
         var row = Db.QueryFirst("SELECT PasswordSalt, PasswordHash FROM Users WHERE Username = @me", new { me = Me },
             r => new { Salt = (byte[])r["PasswordSalt"], Hash = (byte[])r["PasswordHash"] })!;
         if (!PasswordHasher.Verify(req.Password ?? "", row.Salt, row.Hash))
+        {
+            _security.Warn("EMAIL_CHANGE_FAILED", Me, HttpContext);
             throw ApiError.BadRequest("WRONG_PASSWORD", "Mật khẩu không đúng.");
+        }
         if (Db.Exists("SELECT COUNT(*) FROM Users WHERE Email = @email AND Username <> @me", new { email, me = Me }))
             throw ApiError.Conflict("EMAIL_EXISTS", "Email đã được sử dụng.");
 
         Db.Execute("UPDATE Users SET Email = @email WHERE Username = @me", new { email, me = Me });
+        _security.Info("EMAIL_CHANGED", Me, HttpContext);
         return new ResultDto("EMAIL_CHANGED", "Đã đổi email.");
     }
 

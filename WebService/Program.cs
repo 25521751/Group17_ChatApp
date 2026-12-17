@@ -16,6 +16,7 @@ builder.Services.AddControllers(options =>
     options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
 builder.Services.AddSingleton<Db>();
 builder.Services.AddSingleton<EmailSender>();
+builder.Services.AddSingleton<SecurityLog>();
 
 var app = builder.Build();
 
@@ -51,7 +52,7 @@ app.Use(async (context, next) =>
             context.Request.Path.Value,
             context.Response.StatusCode,
             stopwatch.ElapsedMilliseconds,
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+            ClientIp.Of(context));
     }
 });
 app.UseMiddleware<ErrorMiddleware>();   // đổi lỗi thành JSON {code, message}

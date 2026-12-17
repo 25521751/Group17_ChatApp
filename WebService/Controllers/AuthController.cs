@@ -13,9 +13,11 @@ public class AuthController : ApiControllerBase
 {
     private readonly EmailSender _email;
     private readonly IConfiguration _config;
+    private readonly SecurityLog _security;
 
-    public AuthController(Db db, EmailSender email, IConfiguration config) : base(db)
+    public AuthController(Db db, EmailSender email, IConfiguration config, SecurityLog security) : base(db)
     {
+        _security = security;
         _email = email;
         _config = config;
     }
@@ -52,6 +54,7 @@ public class AuthController : ApiControllerBase
         }
         Db.Execute("INSERT INTO RoomMembers (RoomId, Username) VALUES ('GLOBAL', @username)", new { username });
 
+        _security.Info("REGISTERED", username, HttpContext);
         return new ResultDto("REGISTERED", "Đăng ký thành công.");
     }
 
@@ -61,7 +64,10 @@ public class AuthController : ApiControllerBase
     {
         var account = FindAccount("Username = @username", new { username = (req.Username ?? "").Trim() });
         if (account == null || !PasswordHasher.Verify(req.Password ?? "", account.Salt, account.Hash))
+        {
+            _security.Warn("LOGIN_FAILED", account?.Username, HttpContext);
             throw ApiError.Unauthorized("INVALID_CREDENTIALS", "Sai tên đăng nhập hoặc mật khẩu.");
+        }
 
         var token = Guid.NewGuid().ToString("N");
         var days = _config.GetValue("SessionDays", 7);
@@ -77,6 +83,7 @@ public class AuthController : ApiControllerBase
         if (!Db.Exists("SELECT COUNT(*) FROM RoomMembers WHERE RoomId = 'GLOBAL' AND Username = @username", new { username = account.Username }))
             Db.Execute("INSERT INTO RoomMembers (RoomId, Username) VALUES ('GLOBAL', @username)", new { username = account.Username });
 
+        _security.Info("LOGIN_OK", account.Username, HttpContext);
         return new LoginResponse(token, account.Username, account.DisplayName, account.Email, DateTime.Now.AddDays(days));
     }
 
@@ -94,11 +101,15 @@ public class AuthController : ApiControllerBase
     {
         var account = FindAccount("Username = @me", new { me = Me })!;
         if (!PasswordHasher.Verify(req.OldPassword ?? "", account.Salt, account.Hash))
+        {
+            _security.Warn("PASSWORD_CHANGE_FAILED", Me, HttpContext);
             throw ApiError.BadRequest("WRONG_PASSWORD", "Mật khẩu cũ không đúng.");
+        }
 
         var (salt, hash) = PasswordHasher.Hash(Rules.Password(req.NewPassword));
         Db.Execute("UPDATE Users SET PasswordSalt = @salt, PasswordHash = @hash WHERE Username = @me", new { salt, hash, me = Me });
         Db.Execute("DELETE FROM Sessions WHERE Username = @me AND Token <> @token", new { me = Me, token = CurrentToken });
+        _security.Info("PASSWORD_CHANGED", Me, HttpContext);
         return new ResultDto("PASSWORD_CHANGED", "Đã đổi mật khẩu.");
     }
 
@@ -116,6 +127,7 @@ public class AuthController : ApiControllerBase
             _email.Send(account.Email, "Mã đặt lại mật khẩu Zalu",
                 $"Xin chào {account.DisplayName},\n\nMã đặt lại mật khẩu của bạn là: {code}\nMã có hiệu lực trong 10 phút.");
         }
+        _security.Info("RESET_REQUESTED", account?.Username, HttpContext);
         // Trả cùng một câu dù email có tồn tại hay không, để không lộ email nào đã đăng ký
         return new ResultDto("CODE_SENT", "Nếu email đã đăng ký, mã xác nhận đã được gửi.");
     }
@@ -135,6 +147,7 @@ public class AuthController : ApiControllerBase
         Db.Execute("UPDATE Users SET PasswordSalt = @salt, PasswordHash = @hash, ResetCode = NULL, ResetCodeExpires = NULL WHERE Username = @username",
             new { salt, hash, username });
         Db.Execute("DELETE FROM Sessions WHERE Username = @username", new { username });
+        _security.Info("PASSWORD_RESET", username, HttpContext);
         return new ResultDto("PASSWORD_RESET", "Đã đặt lại mật khẩu, hãy đăng nhập lại.");
     }
     /// <summary>POST /api/auth/verify-reset-code - chỉ kiểm tra mã OTP đúng và còn hạn.</summary>
@@ -168,6 +181,7 @@ public class AuthController : ApiControllerBase
     public ActionResult<ResultDto> LogoutOthers()
     {
         var count = Db.Execute("DELETE FROM Sessions WHERE Username = @me AND Token <> @token", new { me = Me, token = CurrentToken });
+        _security.Info("OTHER_SESSIONS_REMOVED", Me, HttpContext);
         return new ResultDto("SESSIONS_REMOVED", $"Đã đăng xuất {count} thiết bị khác.");
     }
 }
