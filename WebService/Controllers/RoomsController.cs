@@ -45,6 +45,7 @@ public class RoomsController : ApiControllerBase
             if (r["SentAt"] is not DBNull)
                 last = r.Bool("IsDeleted") ? "Tin nhắn đã bị xoá"
                     : r.StrOrNull("Content") ?? "[Tệp] " + r.StrOrNull("FileName");
+            if (last?.StartsWith("SYSTEM_NOTICE|", StringComparison.Ordinal) == true) last = last[14..];
             return new RoomDto(r.Str("RoomId"), r.Str("Title"), r.Str("RoomType"), r.StrOrNull("Avatar"), r.Int("MemberCount"),
                 last, r.StrOrNull("SenderName"), r.DateOrNull("SentAt"),
                 r["OtherIsOnline"] is DBNull ? null : r.Bool("OtherIsOnline"));
@@ -133,7 +134,10 @@ public class RoomsController : ApiControllerBase
     public ActionResult<RoomDetailDto> Rename(string roomId, RenameRoomRequest req)
     {
         RequireGroupAdmin(roomId);
-        Db.Execute("UPDATE ChatRooms SET RoomName = @roomName WHERE RoomId = @roomId", new { roomName = Rules.RoomName(req.RoomName), roomId });
+        var oldName = Db.Scalar("SELECT RoomName FROM ChatRooms WHERE RoomId = @roomId", new { roomId })?.ToString() ?? "";
+        var roomName = Rules.RoomName(req.RoomName);
+        Db.Execute("UPDATE ChatRooms SET RoomName = @roomName WHERE RoomId = @roomId", new { roomName, roomId });
+        if (!string.Equals(oldName, roomName, StringComparison.Ordinal)) AddGroupNotice(roomId, $"đã đổi tên nhóm từ ‘{oldName}’ thành ‘{roomName}’.");
         return LoadRoom(roomId);
     }
 
@@ -145,6 +149,7 @@ public class RoomsController : ApiControllerBase
         RequireGroupAdmin(roomId);
         var path = SaveUpload(file, "rooms", imagesOnly: true, maxBytes: 5 * 1024 * 1024);
         Db.Execute("UPDATE ChatRooms SET AvatarPath = @path WHERE RoomId = @roomId", new { path, roomId });
+        AddGroupNotice(roomId, "đã đổi ảnh nhóm.");
         return LoadRoom(roomId);
     }
 
@@ -160,6 +165,7 @@ public class RoomsController : ApiControllerBase
             throw ApiError.Conflict("ALREADY_MEMBER", "Người này đã ở trong nhóm.");
 
         Db.Execute("INSERT INTO RoomMembers (RoomId, Username) VALUES (@roomId, @username)", new { roomId, username });
+        AddGroupNotice(roomId, $"đã thêm {DisplayName(username)} vào nhóm.");
         return LoadRoom(roomId);
     }
 
@@ -170,8 +176,10 @@ public class RoomsController : ApiControllerBase
         RequireGroupAdmin(roomId);
         if (string.Equals(username, Me, StringComparison.OrdinalIgnoreCase))
             throw ApiError.BadRequest("USE_LEAVE", "Dùng chức năng rời nhóm để tự rời.");
+        var memberName = Db.Scalar("SELECT u.DisplayName FROM RoomMembers rm JOIN Users u ON u.Username = rm.Username WHERE rm.RoomId = @roomId AND rm.Username = @username", new { roomId, username })?.ToString();
         var count = Db.Execute("DELETE FROM RoomMembers WHERE RoomId = @roomId AND Username = @username", new { roomId, username });
         if (count == 0) throw ApiError.NotFound("NOT_MEMBER", "Người này không ở trong nhóm.");
+        AddGroupNotice(roomId, $"đã xóa {memberName ?? username} khỏi nhóm.");
         return LoadRoom(roomId);
     }
 
@@ -182,6 +190,7 @@ public class RoomsController : ApiControllerBase
         var membership = RequireMember(roomId);
         if (membership.RoomType != "Group") throw ApiError.BadRequest("NOT_GROUP", "Chỉ rời được nhóm chat.");
 
+        AddGroupNotice(roomId, "đã rời nhóm.");
         Db.Execute("DELETE FROM RoomMembers WHERE RoomId = @roomId AND Username = @me", new { roomId, me = Me });
 
         if (!Db.Exists("SELECT COUNT(*) FROM RoomMembers WHERE RoomId = @roomId", new { roomId }))
@@ -193,6 +202,23 @@ public class RoomsController : ApiControllerBase
                 new { roomId });
 
         return new ResultDto("LEFT", "Đã rời nhóm.");
+    }
+
+    /// <summary>DELETE /api/rooms/{roomId} - trưởng nhóm xoá nhóm và toàn bộ dữ liệu liên quan.</summary>
+    [HttpDelete("rooms/{roomId}")]
+    public ActionResult<ResultDto> DeleteGroup(string roomId)
+    {
+        RequireGroupAdmin(roomId);
+        Db.Execute("DELETE FROM ChatRooms WHERE RoomId = @roomId", new { roomId });
+        return new ResultDto("DELETED", "Đã xoá nhóm.");
+    }
+
+    private string DisplayName(string username) => Db.Scalar("SELECT DisplayName FROM Users WHERE Username = @username", new { username })?.ToString() ?? username;
+
+    private void AddGroupNotice(string roomId, string text)
+    {
+        Db.Execute("INSERT INTO Messages (RoomId, Sender, Content) VALUES (@roomId, @me, @content)",
+            new { roomId, me = Me, content = "SYSTEM_NOTICE|" + DisplayName(Me) + " " + text });
     }
 
     // ================================================================ TIN NHẮN
