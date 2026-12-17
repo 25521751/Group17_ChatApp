@@ -255,19 +255,41 @@ public class EmailSender
 {
     private readonly IConfiguration _config;
     private readonly ILogger<EmailSender> _logger;
+    private readonly IHostEnvironment _env;
 
-    public EmailSender(IConfiguration config, ILogger<EmailSender> logger)
+    public EmailSender(IConfiguration config, ILogger<EmailSender> logger, IHostEnvironment env)
     {
+        _env = env;
         _config = config;
         _logger = logger;
     }
+
+    /// <summary>
+    /// Gửi ở luồng nền, lỗi chỉ ghi log. Nếu chờ gửi xong mới trả lời thì email đã đăng ký sẽ phản hồi
+    /// chậm hơn hoặc báo lỗi 500, làm lộ email nào có tài khoản (OWASP A10).
+    /// </summary>
+    public void SendInBackground(string to, string subject, string body) => _ = Task.Run(() =>
+    {
+        try
+        {
+            Send(to, subject, body);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Không gửi được email \"{Subject}\". Kiểm tra mục Smtp trong cấu hình.", subject);
+        }
+    });
 
     public void Send(string to, string subject, string body)
     {
         var host = _config["Smtp:Host"];
         if (string.IsNullOrWhiteSpace(host))
         {
-            _logger.LogWarning("[SMTP chưa cấu hình] Gửi tới {To}: {Subject}\n{Body}", to, subject, body);
+            // Nội dung có mã đặt lại mật khẩu nên chỉ in ra console khi đang phát triển
+            if (_env.IsDevelopment())
+                _logger.LogWarning("[SMTP chưa cấu hình] Gửi tới {To}: {Subject}\n{Body}", to, subject, body);
+            else
+                _logger.LogError("SMTP chưa cấu hình, không gửi được email: {Subject}", subject);
             return;
         }
 

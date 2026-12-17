@@ -158,7 +158,7 @@ public class AuthController : ApiControllerBase
             // KHÔNG đưa ResetAttempts về 0: nếu không, cứ sai 4 lần lại xin mã mới thì không bao giờ bị khoá
             Db.Execute("UPDATE Users SET ResetCode = @code, ResetCodeExpires = DATEADD(MINUTE, 10, SYSDATETIME()) WHERE Username = @username",
                 new { code, username = account.Username });
-            _email.Send(account.Email, "Mã đặt lại mật khẩu Zalu",
+            _email.SendInBackground(account.Email, "Mã đặt lại mật khẩu Zalu",
                 $"Xin chào {account.DisplayName},\n\nMã đặt lại mật khẩu của bạn là: {code}\nMã có hiệu lực trong 10 phút.");
         }
         _security.Info("RESET_REQUESTED", account?.Username, HttpContext);
