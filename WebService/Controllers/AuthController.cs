@@ -150,7 +150,7 @@ public class AuthController : ApiControllerBase
             var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
             Db.Execute("UPDATE Users SET ResetCode = @code, ResetCodeExpires = DATEADD(MINUTE, 10, SYSDATETIME()) WHERE Username = @username",
                 new { code, username = account.Username });
-            _email.Send(account.Email, "Mã đặt lại mật khẩu Zalu",
+            _email.SendInBackground(account.Email, "Mã đặt lại mật khẩu Zalu",
                 $"Xin chào {account.DisplayName},\n\nMã đặt lại mật khẩu của bạn là: {code}\nMã có hiệu lực trong 10 phút.");
         }
         _limiter.Reset("code:" + emailKey);   // mã mới có đủ lượt nhập (email lạ cũng làm vậy để không khác biệt)
