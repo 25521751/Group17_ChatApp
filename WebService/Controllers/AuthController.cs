@@ -14,9 +14,16 @@ public class AuthController : ApiControllerBase
     private readonly EmailSender _email;
     private readonly IConfiguration _config;
     private readonly SecurityLog _security;
+    private readonly AttemptLimiter _limiter;
 
-    public AuthController(Db db, EmailSender email, IConfiguration config, SecurityLog security) : base(db)
+    private const int MaxLoginAttempts = 5;
+    private static readonly TimeSpan LoginWindow = TimeSpan.FromMinutes(15);
+    private const int MaxCodeAttempts = 5;
+    private static readonly TimeSpan CodeWindow = TimeSpan.FromMinutes(10);
+
+    public AuthController(Db db, EmailSender email, IConfiguration config, SecurityLog security, AttemptLimiter limiter) : base(db)
     {
+        _limiter = limiter;
         _security = security;
         _email = email;
         _config = config;
@@ -63,11 +70,21 @@ public class AuthController : ApiControllerBase
     public ActionResult<LoginResponse> Login(LoginRequest req)
     {
         var account = FindAccount("Username = @username", new { username = (req.Username ?? "").Trim() });
+        // Dùng Username trong database làm khoá: SQL Server coi "alice", "ALICE", "ａlice" là một
+        var loginKey = "login:" + (account?.Username ?? req.Username ?? "").Trim().ToLowerInvariant();
+        if (!_limiter.TryAcquire(loginKey, MaxLoginAttempts, LoginWindow))
+        {
+            _security.Warn("LOGIN_LOCKED", account?.Username, HttpContext);
+            throw ApiError.TooMany("TOO_MANY_ATTEMPTS", "Đăng nhập sai quá nhiều lần, hãy thử lại sau 15 phút.");
+        }
+        if (account == null) PasswordHasher.Hash(req.Password ?? "");   // tốn thời gian như tài khoản thật, không lộ tên nào tồn tại
         if (account == null || !PasswordHasher.Verify(req.Password ?? "", account.Salt, account.Hash))
         {
             _security.Warn("LOGIN_FAILED", account?.Username, HttpContext);
             throw ApiError.Unauthorized("INVALID_CREDENTIALS", "Sai tên đăng nhập hoặc mật khẩu.");
         }
+
+        _limiter.Reset(loginKey);
 
         var token = Guid.NewGuid().ToString("N");
         var days = _config.GetValue("SessionDays", 7);
@@ -119,6 +136,15 @@ public class AuthController : ApiControllerBase
     {
         var email = (req.Email ?? "").Trim();
         var account = FindAccount("Email = @email", new { email });
+
+        // Giới hạn cả số lần xin mã, nếu không kẻ tấn công xin mã mới liên tục để có thêm lượt đoán
+        var emailKey = EmailKey(account, email);
+        if (!_limiter.TryAcquire("forgot:" + emailKey, 3, TimeSpan.FromMinutes(15)) ||
+            !_limiter.TryAcquire("forgot-day:" + emailKey, 10, TimeSpan.FromDays(1)))
+        {
+            _security.Warn("RESET_REQUEST_LIMITED", account?.Username, HttpContext);
+            throw ApiError.TooMany("TOO_MANY_REQUESTS", "Bạn đã yêu cầu mã quá nhiều lần, hãy thử lại sau.");
+        }
         if (account != null)
         {
             var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
@@ -127,6 +153,7 @@ public class AuthController : ApiControllerBase
             _email.Send(account.Email, "Mã đặt lại mật khẩu Zalu",
                 $"Xin chào {account.DisplayName},\n\nMã đặt lại mật khẩu của bạn là: {code}\nMã có hiệu lực trong 10 phút.");
         }
+        _limiter.Reset("code:" + emailKey);   // mã mới có đủ lượt nhập (email lạ cũng làm vậy để không khác biệt)
         _security.Info("RESET_REQUESTED", account?.Username, HttpContext);
         // Trả cùng một câu dù email có tồn tại hay không, để không lộ email nào đã đăng ký
         return new ResultDto("CODE_SENT", "Nếu email đã đăng ký, mã xác nhận đã được gửi.");
@@ -136,30 +163,56 @@ public class AuthController : ApiControllerBase
     [HttpPost("reset-password")]
     public ActionResult<ResultDto> ResetPassword(ResetPasswordRequest req)
     {
-        var email = (req.Email ?? "").Trim();
-        var code = (req.Code ?? "").Trim();
-        var username = Db.Scalar(
-            "SELECT Username FROM Users WHERE Email = @email AND ResetCode = @code AND ResetCodeExpires > SYSDATETIME()",
-            new { email, code }) as string;
-        if (username == null) throw ApiError.BadRequest("INVALID_CODE", "Mã không đúng hoặc đã hết hạn.");
+        var newPassword = Rules.Password(req.NewPassword);
+        var username = CheckResetCode(req.Email, req.Code);
 
-        var (salt, hash) = PasswordHasher.Hash(Rules.Password(req.NewPassword));
+        var (salt, hash) = PasswordHasher.Hash(newPassword);
         Db.Execute("UPDATE Users SET PasswordSalt = @salt, PasswordHash = @hash, ResetCode = NULL, ResetCodeExpires = NULL WHERE Username = @username",
             new { salt, hash, username });
         Db.Execute("DELETE FROM Sessions WHERE Username = @username", new { username });
         _security.Info("PASSWORD_RESET", username, HttpContext);
         return new ResultDto("PASSWORD_RESET", "Đã đặt lại mật khẩu, hãy đăng nhập lại.");
     }
+
+    private static string EmailKey(Account? account, string email) => (account?.Email ?? email).ToLowerInvariant();
+
+    /// <summary>
+    /// Kiểm tra mã đặt lại mật khẩu, trả về Username. Sai 5 lần thì huỷ mã, phải xin mã mới.
+    /// Email không tồn tại cũng bị đếm và báo lỗi y hệt, để không lộ email nào đã đăng ký.
+    /// </summary>
+    private string CheckResetCode(string? emailInput, string? codeInput)
+    {
+        var email = (emailInput ?? "").Trim();
+        var code = (codeInput ?? "").Trim();
+        var account = FindAccount("Email = @email", new { email });
+        var codeKey = "code:" + EmailKey(account, email);
+
+        if (!_limiter.TryAcquire(codeKey, MaxCodeAttempts, CodeWindow))
+        {
+            if (account != null)
+                Db.Execute("UPDATE Users SET ResetCode = NULL, ResetCodeExpires = NULL WHERE Username = @username", new { username = account.Username });
+            _security.Warn("RESET_CODE_LOCKED", account?.Username, HttpContext);
+            throw ApiError.TooMany("TOO_MANY_ATTEMPTS", "Nhập sai mã quá nhiều lần. Mã đã bị huỷ, hãy yêu cầu mã mới.");
+        }
+
+        var valid = account != null && Db.Exists(
+            "SELECT COUNT(*) FROM Users WHERE Username = @username AND ResetCode = @code AND ResetCodeExpires > SYSDATETIME()",
+            new { username = account.Username, code });
+        if (!valid)
+        {
+            _security.Warn("RESET_CODE_FAILED", account?.Username, HttpContext);
+            throw ApiError.BadRequest("INVALID_CODE", "Mã không đúng hoặc đã hết hạn.");
+        }
+
+        _limiter.Reset(codeKey);
+        return account!.Username;
+    }
+
     /// <summary>POST /api/auth/verify-reset-code - chỉ kiểm tra mã OTP đúng và còn hạn.</summary>
     [HttpPost("verify-reset-code")]
     public ActionResult<ResultDto> VerifyResetCode(VerifyCodeRequest req)
     {
-        var email = (req.Email ?? "").Trim();
-        var code = (req.Code ?? "").Trim();
-        var username = Db.Scalar(
-            "SELECT Username FROM Users WHERE Email = @email AND ResetCode = @code AND ResetCodeExpires > SYSDATETIME()",
-            new { email, code }) as string;
-        if (username == null) throw ApiError.BadRequest("INVALID_CODE", "Mã không đúng hoặc đã hết hạn.");
+        CheckResetCode(req.Email, req.Code);
 
         // Không xóa mã ở đây vì bước đổi mật khẩu còn cần dùng lại
         return new ResultDto("CODE_VALID", "Mã hợp lệ.");

@@ -26,6 +26,7 @@ public class ApiError : Exception
     public static ApiError Unauthorized(string code, string message) => new(401, code, message);
     public static ApiError Forbidden(string code, string message) => new(403, code, message);
     public static ApiError NotFound(string code, string message) => new(404, code, message);
+    public static ApiError TooMany(string code, string message) => new(429, code, message);
     public static ApiError Conflict(string code, string message) => new(409, code, message);
 }
 

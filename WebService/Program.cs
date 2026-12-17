@@ -1,6 +1,7 @@
 using WebService.Data;
 using WebService.Infrastructure;
 using System.Text;
+using System.Threading.RateLimiting;
 
 // =====================================================================
 //  ZaluChat Web API (Nhóm 17)
@@ -17,6 +18,25 @@ builder.Services.AddControllers(options =>
 builder.Services.AddSingleton<Db>();
 builder.Services.AddSingleton<EmailSender>();
 builder.Services.AddSingleton<SecurityLog>();
+builder.Services.AddSingleton<AttemptLimiter>();
+
+// Mỗi IP tối đa 30 yêu cầu/phút tới /api/auth/... (giới hạn theo tài khoản nằm trong AuthController)
+builder.Services.AddRateLimiter(options =>
+{
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        context.Request.Path.StartsWithSegments("/api/auth")
+            ? RateLimitPartition.GetFixedWindowLimiter(ClientIp.Of(context),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) })
+            : RateLimitPartition.GetNoLimiter(""));
+    options.OnRejected = async (rejected, cancel) =>
+    {
+        var context = rejected.HttpContext;
+        context.RequestServices.GetRequiredService<SecurityLog>().Warn("RATE_LIMITED", "-", context);
+        context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        await context.Response.WriteAsJsonAsync(
+            new { code = "RATE_LIMITED", message = "Bạn thao tác quá nhanh, hãy thử lại sau một phút." }, cancel);
+    };
+});
 
 var app = builder.Build();
 
@@ -56,6 +76,7 @@ app.Use(async (context, next) =>
     }
 });
 app.UseMiddleware<ErrorMiddleware>();   // đổi lỗi thành JSON {code, message}
+app.UseRateLimiter();                   // chống gửi dồn dập vào /api/auth/...
 app.UseStaticFiles();                   // phục vụ /uploads/... (ảnh, tệp)
 app.UseMiddleware<TokenMiddleware>();   // kiểm tra "Authorization: Bearer <token>"
 app.MapControllers();
