@@ -38,7 +38,7 @@ CREATE TABLE Users (
     Bio               NVARCHAR(200)  NULL,            -- "Thông tin giới thiệu"
     AvatarPath        NVARCHAR(260)  NULL,
     LastSeen          DATETIME2      NULL,            -- lần cuối gọi API, dùng tính Online/Offline
-    ResetCode         CHAR(6)        NULL,            -- mã quên mật khẩu
+    ResetCode         CHAR(6)        NULL,            -- HMAC của mã quên mật khẩu, không phải mã gốc
     ResetCodeExpires  DATETIME2      NULL,
     ResetAttempts     INT            NOT NULL DEFAULT 0,   -- số lần nhập sai mã OTP
     ResetLockedUntil  DATETIME2      NULL,            -- sai 5 lần: khoá quên mật khẩu 10 phút
@@ -50,7 +50,7 @@ CREATE TABLE Users (
 --    Mỗi lần đăng nhập tạo một token; một tài khoản đăng nhập được nhiều thiết bị.
 -- ---------------------------------------------------------------------
 CREATE TABLE Sessions (
-    Token      CHAR(32)       NOT NULL PRIMARY KEY,   -- Guid dạng "N"
+    Token      CHAR(32)       NOT NULL PRIMARY KEY,   -- SHA-256 (cắt 128 bit) của token, không phải token gốc
     Username   VARCHAR(32)    NOT NULL REFERENCES Users(Username) ON DELETE CASCADE,
     Device     NVARCHAR(100)  NULL,
     LoginAt    DATETIME2      NOT NULL DEFAULT SYSDATETIME(),

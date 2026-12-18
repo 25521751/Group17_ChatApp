@@ -19,6 +19,7 @@ public abstract class ApiControllerBase : ControllerBase
     protected string Me => HttpContext.Items["Username"] as string
                            ?? throw ApiError.Unauthorized("NOT_AUTHENTICATED", "Chưa đăng nhập.");
 
+    /// <summary>Bản băm của token đang dùng, đúng như giá trị trong cột Sessions.Token.</summary>
     protected string CurrentToken => HttpContext.Items["Token"] as string ?? "";
 
     protected record Membership(string RoomType, bool IsAdmin);

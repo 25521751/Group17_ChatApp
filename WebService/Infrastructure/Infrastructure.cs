@@ -102,7 +102,8 @@ public class TokenMiddleware
         var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..].Trim() : "";
         var username = token.Length == 0
             ? null
-            : db.Scalar("SELECT Username FROM Sessions WHERE Token = @token AND ExpiresAt > SYSDATETIME()", new { token }) as string;
+            : db.Scalar("SELECT Username FROM Sessions WHERE Token = @token AND ExpiresAt > SYSDATETIME()",
+                new { token = SecretHasher.HashToken(token) }) as string;
 
         if (username == null)
         {
@@ -113,7 +114,7 @@ public class TokenMiddleware
 
         db.Execute("UPDATE Users SET LastSeen = SYSDATETIME() WHERE Username = @username", new { username });
         context.Items["Username"] = username;
-        context.Items["Token"] = token;
+        context.Items["Token"] = SecretHasher.HashToken(token);
         await _next(context);
     }
 }

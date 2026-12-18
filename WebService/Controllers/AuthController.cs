@@ -89,14 +89,14 @@ public class AuthController : ApiControllerBase
 
         _limiter.Reset(loginKey);
 
-        var token = Guid.NewGuid().ToString("N");
+        var token = SecretHasher.NewToken();
         var days = _config.GetValue("SessionDays", 7);
         var device = string.IsNullOrWhiteSpace(req.Device) ? "ClientForm" : req.Device.Trim();
         if (device.Length > 100) device = device[..100];
 
         Db.Execute(
             "INSERT INTO Sessions (Token, Username, Device, ExpiresAt) VALUES (@token, @username, @device, DATEADD(DAY, @days, SYSDATETIME()))",
-            new { token, username = account.Username, device, days });
+            new { token = SecretHasher.HashToken(token), username = account.Username, device, days });
         Db.Execute("UPDATE Users SET LastSeen = SYSDATETIME() WHERE Username = @username", new { username = account.Username });
 
         // Giống server TCP: đăng nhập là có mặt trong phòng GLOBAL
@@ -157,7 +157,7 @@ public class AuthController : ApiControllerBase
             var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
             // KHÔNG đưa ResetAttempts về 0: nếu không, cứ sai 4 lần lại xin mã mới thì không bao giờ bị khoá
             Db.Execute("UPDATE Users SET ResetCode = @code, ResetCodeExpires = DATEADD(MINUTE, 10, SYSDATETIME()) WHERE Username = @username",
-                new { code, username = account.Username });
+                new { code = SecretHasher.HashResetCode(account.Username, code), username = account.Username });
             _email.SendInBackground(account.Email, "Mã đặt lại mật khẩu Zalu",
                 $"Xin chào {account.DisplayName},\n\nMã đặt lại mật khẩu của bạn là: {code}\nMã có hiệu lực trong 10 phút.");
         }
@@ -224,7 +224,7 @@ public class AuthController : ApiControllerBase
         if (acquired == 0) throw ResetCodeError(username, locked: true);
 
         if (Db.Exists("SELECT COUNT(*) FROM Users WHERE Username = @username AND ResetCode = @code AND ResetCodeExpires > SYSDATETIME()",
-                new { username, code }))
+                new { username, code = SecretHasher.HashResetCode(username, code) }))
         {
             Db.Execute("UPDATE Users SET ResetAttempts = 0, ResetLockedUntil = NULL WHERE Username = @username", new { username });
             return username;
