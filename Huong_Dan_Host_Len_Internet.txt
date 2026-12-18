@@ -24,3 +24,11 @@ b5: vào ApiClient.cs để chỉnh hàm public ApiClient và public static ApiC
 b6: Chạy như bình thường.
 
 bonus. Nếu đã thiết lập xong và muốn chạy lại thì chỉ cần Networking -> Tunnel -> route -> edit route cũ -> nhập lại link mới từ bước 3
+
+BẢO MẬT TRƯỚC KHI MỞ RA INTERNET:
+- Không chạy bằng F5 / dotnet run thường (là môi trường Development). Hãy chạy:
+      cd WebService
+      dotnet run --no-launch-profile
+  Khi đó không tạo tài khoản mẫu và không in mã OTP ra console.
+  user-secrets không có tác dụng ở chế độ này: đặt chuỗi kết nối bằng biến môi trường ConnectionStrings__ZaluChat.
+- Nếu console cảnh báo alice/bob/carol còn mật khẩu mặc định thì đổi mật khẩu các tài khoản đó trước.

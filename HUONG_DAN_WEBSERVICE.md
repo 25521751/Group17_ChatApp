@@ -28,7 +28,9 @@ Group17_ChatApp/
 │   └── ApiClient.cs              ← MỚI: gọi WebService từ WinForms
 ├── Server/                       (giữ nguyên)
 ├── Database/
-│   └── ZaluChat.sql              ← MỚI: tạo database + 6 bảng
+│   ├── ZaluChat.sql              ← MỚI: tạo database + 6 bảng
+│   ├── CapNhat_ResetOtp.sql      ← cập nhật database cũ, không mất dữ liệu
+│   └── ZaluChat_AppUser.sql      ← login zalu_app quyền tối thiểu cho WebService
 ├── WebService/                   ← MỚI: project ASP.NET Core Web API
 ├── Postman/
 │   └── ZaluChat.postman_collection.json   ← MỚI: kiểm thử API
@@ -38,19 +40,45 @@ Group17_ChatApp/
 ## Chạy thử
 
 1. **Tạo database:** mở `Database/ZaluChat.sql` trong SSMS rồi nhấn **Execute (F5)**.
-2. **Chuỗi kết nối:** mở `WebService/appsettings.json`, sửa `ConnectionStrings:ZaluChat` nếu cần.
-   - Mặc định: `Server=localhost;...;Trusted_Connection=True` (đăng nhập Windows).
-   - SQL Express: `Server=localhost\SQLEXPRESS;Database=ZaluChat;Trusted_Connection=True;TrustServerCertificate=True`
-   - Tài khoản sa: `Server=localhost;Database=ZaluChat;User Id=sa;Password=...;TrustServerCertificate=True`
-3. **Chạy WebService:** trong Visual Studio chuột phải `WebService` → **Set as Startup Project** → F5. Hoặc mở terminal:
+   **Đã có database từ bản cũ?** Đừng chạy lại file này (sẽ xoá hết dữ liệu), hãy chạy `Database/CapNhat_ResetOtp.sql`.
+2. **Tạo tài khoản SQL quyền tối thiểu:** mở `Database/ZaluChat_AppUser.sql`, đổi `@AppPassword`, rồi Execute (F5) bằng tài khoản quản trị.
+   Script tạo login `zalu_app` chỉ có quyền SELECT/INSERT/UPDATE/DELETE đúng những bảng, cột mà API dùng
+   (không DDL, không xoá Users/Messages, không phải sysadmin). WebService **không** dùng `sa` hay đăng nhập Windows nữa.
+   SQL Server phải bật chế độ đăng nhập **SQL Server and Windows Authentication** (SSMS → Properties của server → Security).
+3. **Chuỗi kết nối:** `WebService/appsettings.json` đã trỏ tới `User Id=zalu_app` nhưng để trống mật khẩu.
+   Đặt chuỗi kết nối đầy đủ bằng user-secrets (không bị commit lên git):
+   ```bash
+   cd WebService
+   dotnet user-secrets set "ConnectionStrings:ZaluChat" "Server=localhost;Database=ZaluChat;User Id=zalu_app;Password=<mật khẩu ở bước 2>;TrustServerCertificate=True"
+   ```
+   - SQL Express: đổi `Server=localhost` thành `Server=localhost\SQLEXPRESS`.
+   - Khi chạy ngoài môi trường Development: đặt biến môi trường `ConnectionStrings__ZaluChat` thay cho user-secrets.
+   - Khi thêm câu SQL mới vào code, nhớ cấp thêm đúng quyền đó trong `ZaluChat_AppUser.sql`.
+4. **Chạy WebService:** trong Visual Studio chuột phải `WebService` → **Set as Startup Project** → F5. Hoặc mở terminal:
    ```bash
    cd WebService
    dotnet run
    ```
    Lần đầu sẽ tự tạo tài khoản mẫu **alice / bob / carol**, mật khẩu **12345678**, đã là bạn bè, có nhóm "Nhóm đồ án NT106".
-4. **Thử bằng Postman:** Import `Postman/ZaluChat.postman_collection.json` → gửi **1. Tài khoản → Đăng nhập (alice)** trước. Token tự lưu vào biến `{{token}}`, các yêu cầu khác dùng được ngay.
+5. **Thử bằng Postman:** Import `Postman/ZaluChat.postman_collection.json` → gửi **1. Tài khoản → Đăng nhập (alice)** trước. Token tự lưu vào biến `{{token}}`, các yêu cầu khác dùng được ngay.
 
 Máy khác trong LAN gọi API qua `http://<IP máy chạy WebService>:5000` (mở cổng 5000 trên Windows Firewall).
+
+## Bảo mật theo OWASP Top 10:2025
+
+| Nhóm | Đã làm | Ở đâu |
+|---|---|---|
+| A01 Broken Access Control | Tài khoản SQL quyền tối thiểu. Tệp chat chỉ thành viên phòng tải được, tin đã xoá thì không tải được nữa | `Database/ZaluChat_AppUser.sql`, `UploadPath` và `UploadAccessMiddleware` trong `Infrastructure/Infrastructure.cs` |
+| A02 Security Misconfiguration | Tài khoản mẫu chỉ được tạo ở Development; cảnh báo khi còn mật khẩu mặc định | `Data/DemoData.cs` |
+| A05 Injection | Mọi câu SQL dùng tham số | `Data/Db.cs` |
+| A06 Insecure Design | Không gửi được tin giả thông báo hệ thống | `Infrastructure/Infrastructure.cs` (`Rules.Message`) |
+| A07 Authentication Failures | Sai mật khẩu 5 lần: khoá đăng nhập tài khoản đó 15 phút. Sai mã OTP 5 lần: huỷ mã và khoá 10 phút. Xin mã tối đa 3 lần/15 phút, 10 lần/ngày. `/api/auth/...` tối đa 30 yêu cầu/phút mỗi IP | `AuthController.cs`, `Infrastructure/AttemptLimiter.cs`, `Program.cs` |
+| A09 Logging & Alerting | Log `Security`: đăng nhập, đổi/đặt lại mật khẩu, đổi email, bị chặn (không ghi mật khẩu, token, mã) | `Infrastructure/SecurityLog.cs` |
+| A10 Exceptional Conditions | Lỗi gửi email không làm thay đổi câu trả lời của "quên mật khẩu" | `EmailSender.SendInBackground` |
+
+Vượt giới hạn thì API trả về HTTP 429 với `TOO_MANY_ATTEMPTS`, `TOO_MANY_REQUESTS` hoặc `RATE_LIMITED`. Bộ đếm đăng nhập và số lần xin mã nằm trong bộ nhớ, khởi động lại WebService là đếm lại từ đầu; số lần sai OTP lưu trong bảng `Users`.
+
+**Còn lại, chưa làm:** băm token và mã đặt lại trong database (A04), danh sách đuôi tệp được phép tải lên (A06), nâng cấp thuật toán băm mật khẩu (A04).
 
 ## Cơ sở dữ liệu (6 bảng)
 
@@ -73,6 +101,8 @@ erDiagram
         nvarchar AvatarPath
         datetime2 LastSeen
         char ResetCode
+        int ResetAttempts
+        datetime2 ResetLockedUntil
     }
     Sessions {
         char Token PK
@@ -221,5 +251,6 @@ Timer của WinForms chạy trên luồng giao diện, nên cập nhật control
 
 - Project `Server/` (TCP) vẫn giữ nguyên để tham khảo; WebService là phần thay thế theo kiến trúc đã trình bày.
 - Ảnh và tệp lưu tại `WebService/wwwroot/uploads/`; đường dẫn trả về dạng `/uploads/files/abc.png`, ghép với `ApiClient.FileUrl(...)` để hiển thị.
+  Mọi đường dẫn `/uploads/...` đều cần header `Authorization: Bearer <token>`; tệp trong `/uploads/files/` chỉ thành viên của phòng chứa tin nhắn đó tải được (tin đã xoá thì trả 404).
 - Thời gian dùng giờ của máy SQL Server (`SYSDATETIME()`).
 - Muốn tin đến tức thời thay vì polling: có thể thêm SignalR sau, các API hiện có không phải sửa.

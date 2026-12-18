@@ -40,6 +40,8 @@ CREATE TABLE Users (
     LastSeen          DATETIME2      NULL,            -- lần cuối gọi API, dùng tính Online/Offline
     ResetCode         CHAR(6)        NULL,            -- mã quên mật khẩu
     ResetCodeExpires  DATETIME2      NULL,
+    ResetAttempts     INT            NOT NULL DEFAULT 0,   -- số lần nhập sai mã OTP
+    ResetLockedUntil  DATETIME2      NULL,            -- sai 5 lần: khoá quên mật khẩu 10 phút
     CreatedAt         DATETIME2      NOT NULL DEFAULT SYSDATETIME()
 );
 
@@ -112,6 +114,7 @@ CREATE TABLE Messages (
     SentAt     DATETIME2       NOT NULL DEFAULT SYSDATETIME()
 );
 CREATE INDEX IX_Messages_Room ON Messages(RoomId, MessageId);
+CREATE INDEX IX_Messages_FilePath ON Messages(FilePath) WHERE FilePath IS NOT NULL;   -- kiểm tra quyền tải tệp
 GO
 
 -- Phòng chat tổng có sẵn (giống ServerForm tạo phòng "GLOBAL" khi khởi động)
