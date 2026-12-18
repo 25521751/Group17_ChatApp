@@ -8,9 +8,6 @@ namespace WebService.Controllers;
 [ApiController]
 public abstract class ApiControllerBase : ControllerBase
 {
-    private static readonly string[] ImageExtensions = { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp" };
-    private static readonly string[] BlockedExtensions = { ".exe", ".bat", ".cmd", ".msi", ".ps1", ".vbs", ".scr", ".sh" };
-
     protected Db Db { get; }
 
     protected ApiControllerBase(Db db) => Db = db;
@@ -61,8 +58,7 @@ public abstract class ApiControllerBase : ControllerBase
         if (file.Length > maxBytes) throw ApiError.BadRequest("FILE_TOO_LARGE", $"Tệp tối đa {maxBytes / 1024 / 1024} MB.");
 
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (imagesOnly && !ImageExtensions.Contains(ext)) throw ApiError.BadRequest("NOT_IMAGE", "Chỉ nhận ảnh PNG, JPG, GIF, BMP, WEBP.");
-        if (BlockedExtensions.Contains(ext)) throw ApiError.BadRequest("FILE_NOT_ALLOWED", "Loại tệp này không được gửi.");
+        UploadRules.Check(file, ext, imagesOnly);
 
         var env = HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
         var webRoot = env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot");

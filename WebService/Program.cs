@@ -83,7 +83,15 @@ app.UseMiddleware<UploadAccessMiddleware>();   // tệp chat: chỉ thành viên
 // Phục vụ /uploads/... (ảnh, tệp) sau khi đã kiểm tra quyền; đường dẫn viết kiểu khác thì không phục vụ.
 // Chỉ rõ FileProvider vì lần chạy đầu chưa có wwwroot, ASP.NET sẽ không tự phục vụ thư mục vừa tạo.
 app.UseWhen(context => UploadPath.IsUpload(context.Request.Path.Value ?? ""), branch =>
-    branch.UseStaticFiles(new StaticFileOptions { FileProvider = new PhysicalFileProvider(webRoot) }));
+    branch.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(webRoot),
+        // Mặc định ASP.NET trả 404 với đuôi nó không biết (.7z, .mkv)
+        ServeUnknownFileTypes = true,
+        DefaultContentType = "application/octet-stream",
+        // Trình duyệt phải theo đúng Content-Type, không tự đoán một tệp .txt là trang web rồi chạy script trong đó
+        OnPrepareResponse = file => file.Context.Response.Headers.XContentTypeOptions = "nosniff"
+    }));
 app.MapControllers();
 app.MapGet("/", () => "ZaluChat Web API đang chạy. Thử bằng Postman: POST /api/auth/login");
 
