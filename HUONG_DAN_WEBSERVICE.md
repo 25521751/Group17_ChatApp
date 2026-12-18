@@ -11,7 +11,7 @@ Phần mới được viết để khớp với code đang có trên GitHub:
 | Code hiện có | Trong WebService / Database |
 |---|---|
 | `UserAccount` (Username, Email, DisplayName, PasswordSalt, PasswordHash) | Bảng `Users`, đúng tên cột |
-| `AccountService.Register/Login`: luật username 3–32 ký tự, mật khẩu 8–128 ký tự, PBKDF2 100.000 vòng, salt 16 byte | `Infrastructure/Rules` + `PasswordHasher`, cùng luật, cùng cách băm |
+| `AccountService.Register/Login`: luật username 3–32 ký tự, mật khẩu 8–128 ký tự, PBKDF2 100.000 vòng, salt 16 byte | `Infrastructure/Rules` + `PasswordHasher`, cùng luật; WebService băm mạnh hơn (PBKDF2-SHA256 600.000 vòng) và vẫn nhận mật khẩu băm kiểu cũ |
 | Mã kết quả `USERNAME_EXISTS`, `INVALID_CREDENTIALS`, `INVALID_PASSWORD`… | Trả về trong JSON `{"code": "...", "message": "..."}` |
 | `ChatRoom` + `ChatRoomType` (Global, Group, Private), phòng `GLOBAL` "Nhóm chat tổng" | Bảng `ChatRooms` + `RoomMembers`; đăng ký/đăng nhập tự vào `GLOBAL` |
 | `UserSession` (Username, LoginAt) | Bảng `Sessions` (token đăng nhập) |
@@ -70,15 +70,16 @@ Máy khác trong LAN gọi API qua `http://<IP máy chạy WebService>:5000` (m�
 |---|---|---|
 | A01 Broken Access Control | Tài khoản SQL quyền tối thiểu. Tệp chat chỉ thành viên phòng tải được, tin đã xoá thì không tải được nữa | `Database/ZaluChat_AppUser.sql`, `UploadPath` và `UploadAccessMiddleware` trong `Infrastructure/Infrastructure.cs` |
 | A02 Security Misconfiguration | Tài khoản mẫu chỉ được tạo ở Development; cảnh báo khi còn mật khẩu mặc định | `Data/DemoData.cs` |
+| A04 Cryptographic Failures | Mật khẩu: PBKDF2-SHA256 600.000 vòng, tự nâng cấp tài khoản cũ. Token lưu bằng SHA-256, mã OTP lưu bằng HMAC-SHA256 | `PasswordHasher`, `Infrastructure/SecretHasher.cs` |
 | A05 Injection | Mọi câu SQL dùng tham số | `Data/Db.cs` |
-| A06 Insecure Design | Không gửi được tin giả thông báo hệ thống | `Infrastructure/Infrastructure.cs` (`Rules.Message`) |
+| A06 Insecure Design | Không gửi được tin giả thông báo hệ thống. Chỉ nhận loại tệp trong danh sách cho phép, kiểm tra cả nội dung | `Infrastructure/Infrastructure.cs` (`Rules.Message`), `Infrastructure/UploadRules.cs` |
 | A07 Authentication Failures | Sai mật khẩu 5 lần: khoá đăng nhập tài khoản đó 15 phút. Sai mã OTP 5 lần: huỷ mã và khoá 10 phút. Xin mã tối đa 3 lần/15 phút, 10 lần/ngày. `/api/auth/...` tối đa 30 yêu cầu/phút mỗi IP | `AuthController.cs`, `Infrastructure/AttemptLimiter.cs`, `Program.cs` |
 | A09 Logging & Alerting | Log `Security`: đăng nhập, đổi/đặt lại mật khẩu, đổi email, bị chặn (không ghi mật khẩu, token, mã) | `Infrastructure/SecurityLog.cs` |
 | A10 Exceptional Conditions | Lỗi gửi email không làm thay đổi câu trả lời của "quên mật khẩu" | `EmailSender.SendInBackground` |
 
 Vượt giới hạn thì API trả về HTTP 429 với `TOO_MANY_ATTEMPTS`, `TOO_MANY_REQUESTS` hoặc `RATE_LIMITED`. Bộ đếm đăng nhập và số lần xin mã nằm trong bộ nhớ, khởi động lại WebService là đếm lại từ đầu; số lần sai OTP lưu trong bảng `Users`.
 
-**Còn lại, chưa làm:** băm token và mã đặt lại trong database (A04), danh sách đuôi tệp được phép tải lên (A06), nâng cấp thuật toán băm mật khẩu (A04).
+Lưu ý khi cập nhật từ bản cũ: không phải chạy script SQL nào. Mọi người phải đăng nhập lại một lần vì token cũ lưu nguyên văn không còn dùng được. Mật khẩu cũ vẫn đúng và được băm lại khi đăng nhập; sau đó tài khoản **không đăng nhập được bằng bản WebService cũ**.
 
 ## Cơ sở dữ liệu (6 bảng)
 
