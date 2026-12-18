@@ -166,12 +166,14 @@ public class UploadAccessMiddleware
 }
 
 /// <summary>
-/// Băm mật khẩu GIỐNG HỆT AccountService của server TCP:
-/// salt ngẫu nhiên 16 byte, PBKDF2 100.000 vòng (HMAC-SHA1 - mặc định của Rfc2898DeriveBytes), hash 32 byte.
+/// Băm mật khẩu: salt ngẫu nhiên 16 byte, PBKDF2-HMAC-SHA256 600.000 vòng (mức OWASP khuyến nghị), hash 32 byte.
+/// Tài khoản tạo từ bản cũ dùng HMAC-SHA1 100.000 vòng (giống AccountService của server TCP) vẫn đăng nhập được,
+/// và được băm lại theo kiểu mới ngay lần đăng nhập đúng đầu tiên.
 /// </summary>
 public static class PasswordHasher
 {
-    private const int Iterations = 100_000;
+    private const int Iterations = 600_000;
+    private const int LegacyIterations = 100_000;
 
     public static (byte[] Salt, byte[] Hash) Hash(string password)
     {
@@ -180,11 +182,26 @@ public static class PasswordHasher
     }
 
     public static bool Verify(string password, byte[] salt, byte[] expectedHash) =>
-        // So sánh thời gian cố định (không dừng ở byte khác đầu tiên), giống vòng lặp XOR trong AccountService
-        CryptographicOperations.FixedTimeEquals(Derive(password, salt), expectedHash);
+        Verify(password, salt, expectedHash, out _);
+
+    /// <summary>needsRehash = true khi mật khẩu đúng nhưng còn băm kiểu cũ.</summary>
+    public static bool Verify(string password, byte[] salt, byte[] expectedHash, out bool needsRehash)
+    {
+        needsRehash = false;
+        // FixedTimeEquals: so sánh thời gian cố định, không dừng ở byte khác đầu tiên
+        if (CryptographicOperations.FixedTimeEquals(Derive(password, salt), expectedHash)) return true;
+        needsRehash = CryptographicOperations.FixedTimeEquals(DeriveLegacy(password, salt), expectedHash);
+        return needsRehash;
+    }
+
+    /// <summary>Tốn thời gian y như kiểm tra mật khẩu sai, dùng khi tài khoản không tồn tại.</summary>
+    public static void VerifyNothing(string password) => Verify(password, new byte[16], new byte[32]);
 
     private static byte[] Derive(string password, byte[] salt) =>
-        Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA1, 32);
+        Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, 32);
+
+    private static byte[] DeriveLegacy(string password, byte[] salt) =>
+        Rfc2898DeriveBytes.Pbkdf2(password, salt, LegacyIterations, HashAlgorithmName.SHA1, 32);
 }
 
 /// <summary>Quy tắc kiểm tra dữ liệu, chép từ AccountService.Register.</summary>

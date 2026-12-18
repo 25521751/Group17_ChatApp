@@ -34,7 +34,7 @@ CREATE TABLE Users (
     Email             VARCHAR(254)   NOT NULL UNIQUE,
     DisplayName       NVARCHAR(32)   NOT NULL,
     PasswordSalt      VARBINARY(16)  NOT NULL,        -- salt ngẫu nhiên 16 byte
-    PasswordHash      VARBINARY(32)  NOT NULL,        -- PBKDF2 100.000 vòng, 32 byte
+    PasswordHash      VARBINARY(32)  NOT NULL,        -- PBKDF2-SHA256 600.000 vòng, 32 byte
     Bio               NVARCHAR(200)  NULL,            -- "Thông tin giới thiệu"
     AvatarPath        NVARCHAR(260)  NULL,
     LastSeen          DATETIME2      NULL,            -- lần cuối gọi API, dùng tính Online/Offline

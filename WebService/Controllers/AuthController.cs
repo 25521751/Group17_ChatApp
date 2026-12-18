@@ -80,14 +80,23 @@ public class AuthController : ApiControllerBase
             _security.Warn("LOGIN_LOCKED", account?.Username, HttpContext);
             throw ApiError.TooMany("TOO_MANY_ATTEMPTS", "Đăng nhập sai quá nhiều lần, hãy thử lại sau 15 phút.");
         }
-        if (account == null) PasswordHasher.Hash(req.Password ?? "");   // tốn thời gian như tài khoản thật, không lộ tên nào tồn tại
-        if (account == null || !PasswordHasher.Verify(req.Password ?? "", account.Salt, account.Hash))
+        if (account == null) PasswordHasher.VerifyNothing(req.Password ?? "");   // tốn thời gian như tài khoản thật, không lộ tên nào tồn tại
+        var needsRehash = false;
+        if (account == null || !PasswordHasher.Verify(req.Password ?? "", account.Salt, account.Hash, out needsRehash))
         {
             _security.Warn("LOGIN_FAILED", account?.Username, HttpContext);
             throw ApiError.Unauthorized("INVALID_CREDENTIALS", "Sai tên đăng nhập hoặc mật khẩu.");
         }
 
         _limiter.Reset(loginKey);
+        if (needsRehash)
+        {
+            // Chỉ lúc này mới có mật khẩu gốc để băm lại. Điều kiện @oldHash: không ghi đè nếu mật khẩu vừa được đổi ở nơi khác
+            var (salt, hash) = PasswordHasher.Hash(req.Password!);
+            Db.Execute("UPDATE Users SET PasswordSalt = @salt, PasswordHash = @hash WHERE Username = @username AND PasswordHash = @oldHash",
+                new { salt, hash, username = account.Username, oldHash = account.Hash });
+            _security.Info("PASSWORD_REHASHED", account.Username, HttpContext);
+        }
 
         var token = SecretHasher.NewToken();
         var days = _config.GetValue("SessionDays", 7);
